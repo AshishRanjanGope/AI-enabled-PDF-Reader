@@ -120,6 +120,31 @@
 
 ## 5. Work Session Log
 
+### Session S-006 — 2026-11-29
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Remediate GitHub Secret Scanning alert for docker-compose.yml |
+| Related task IDs | T-034 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- Replaced hardcoded `POSTGRES_PASSWORD=postgres` in `docker-compose.yml` with dynamic environment interpolation `${POSTGRES_PASSWORD:-}`.
+- Updated `.env.example` with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` placeholders.
+- Ensured zero plaintext credentials or passwords exist anywhere in tracked repository files.
+
+**Files created / modified / deleted**
+
+| File path | Change type | Summary |
+|---|---|---|
+| `docker-compose.yml` | Modified | Replaced hardcoded password with `${POSTGRES_PASSWORD:-}` |
+| `.env.example` | Modified | Added Postgres environment variable placeholders |
+| `progress_tracker.md` | Modified | Recorded secret scanning remediation session |
+
+---
+
 ### Session S-005 — 2026-11-29
 
 | Field | Details |
