@@ -1,0 +1,44 @@
+#!/bin/sh
+# Git Pre-Push Hook: Tests all endpoints and frontend build before pushing to remote repository
+
+echo "=========================================="
+echo "Running Pre-Push Automated Test Suite..."
+echo "=========================================="
+
+# 1. Test Backend Endpoints
+echo "[1/2] Running Backend Pytest across all endpoints..."
+cd backend || exit 1
+
+if [ -f ".venv/Scripts/python.exe" ]; then
+    PYTHON_EXE=".venv/Scripts/python.exe"
+elif [ -f ".venv/bin/python" ]; then
+    PYTHON_EXE=".venv/bin/python"
+else
+    PYTHON_EXE="python"
+fi
+
+"$PYTHON_EXE" -m pytest -q
+BACKEND_STATUS=$?
+
+if [ $BACKEND_STATUS -ne 0 ]; then
+    echo "❌ ERROR: Backend endpoint tests failed! Push aborted."
+    exit 1
+fi
+echo "✅ All backend endpoint tests passed."
+
+# 2. Test Frontend Build
+echo "[2/2] Running Frontend TypeScript and Vite Build..."
+cd ../frontend || exit 1
+npm run build --silent
+FRONTEND_STATUS=$?
+
+if [ $FRONTEND_STATUS -ne 0 ]; then
+    echo "❌ ERROR: Frontend build failed! Push aborted."
+    exit 1
+fi
+echo "✅ Frontend build passed."
+
+echo "=========================================="
+echo "🎉 All checks passed! Proceeding with push."
+echo "=========================================="
+exit 0
