@@ -1,3 +1,4 @@
+from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -182,7 +183,7 @@ async def correct_page_text(
 @router.post("/{document_id}/ocr-all")
 async def ocr_entire_document(
     document_id: str,
-    payload: Optional[PageOCRRequest] = None,
+    payload: Optional[OCRRequest] = None,
     db: AsyncSession = Depends(get_db)
 ):
     doc_stmt = select(Document).where(Document.id == document_id)
