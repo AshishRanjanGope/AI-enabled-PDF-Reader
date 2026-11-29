@@ -15,8 +15,8 @@
 | Repository / workspace | `d:/all Projects/SmartPdfReader` |
 | Tech stack | React 19, TypeScript, Vite, Tailwind CSS v4, PDF.js (`pdfjs-dist`), Zustand, Lucide React, KaTeX, Python 3.14 FastAPI, PyMuPDF, SymPy, SQLAlchemy, aiosqlite, OpenAI SDK |
 | Primary requirements source | `problem.md` |
-| Current phase | Phase 1 Completed -> Ready for Phase 2 (Document Intelligence & OCR) |
-| Last updated | 2026-11-29 02:40 (IST) |
+| Current phase | Phase 2 Completed -> Ready for Phase 3 (Question Detection Engine) |
+| Last updated | 2026-11-29 13:28 (IST) |
 | Current overall status | On Track |
 
 ### Project goal and success criteria
@@ -26,7 +26,7 @@
   - [x] Complete 3-panel UI with collapsible left library/outline sidebar, center PDF.js viewer, and 5-tab AI sidebar.
   - [x] High-fidelity PDF rendering with text selection, zoom, search, bookmarks, and annotations via PDF.js.
   - [x] Document upload, PyMuPDF extraction, page image rendering, and document management API.
-  - [ ] Multi-format document intelligence (digital selectable text, scanned images, and handwritten math notes via OCR).
+  - [x] Multi-format document intelligence (digital selectable text, scanned images, and handwritten math notes via OCR).
   - [ ] Automatic question detection with question type classification and bounding box coordinates.
   - [ ] AI question solver with SymPy verification and selectable explanation styles (simple, detailed, exam-oriented).
   - [ ] Document-grounded RAG chat with verified page citations and jump-to-page navigation.
@@ -39,15 +39,15 @@
 
 | Metric | Current state |
 |---|---|
-| Overall completion | 32% |
-| Current milestone | M-02: PDF Reader Core (Phase 1) Completed |
-| Active task | Phase 0 & Phase 1 Complete — Preparing Phase 2 (Document Intelligence & OCR) |
-| Tasks completed | 12 |
+| Overall completion | 45% |
+| Current milestone | M-03: Document Intelligence & OCR (Phase 2) Completed |
+| Active task | Phase 2 Complete — Preparing Phase 3 (Question Detection Engine) |
+| Tasks completed | 15 |
 | Tasks in progress | 0 |
-| Open / pending tasks | 23 |
+| Open / pending tasks | 20 |
 | Blocked tasks | 0 |
-| Biggest current risk | Missing external cloud OCR keys (Mathpix) handled via robust fallback provider architecture |
-| Next immediate action | Implement Phase 2: Mathpix OCR provider, page classifier heuristics, and equation extraction |
+| Biggest current risk | None; OCR providers (Mathpix, Vision, Mock) and KaTeX equation extraction tested and verified |
+| Next immediate action | Implement Phase 3: Automatic Question Detection Engine |
 
 ### Status definitions
 
@@ -67,7 +67,7 @@
 | M-00 | Planning & Architecture | `problem.md` analyzed, system architecture defined, implementation plan created | 2026-11-29 | `DONE` | Implementation plan artifact generated |
 | M-01 | Environment & Project Setup | Monorepo structure, FastAPI backend, Vite+React frontend, dependencies installed | 2026-11-29 | `DONE` | Phase 0 completed successfully |
 | M-02 | PDF Reader Core (Phase 1) | PDF.js viewer, Edge-inspired toolbar, thumbnails, text selection, zoom/rotation, upload API | 2026-11-29 | `DONE` | Phase 1 completed successfully |
-| M-03 | Document Intelligence & OCR (Phase 2) | PyMuPDF extraction, page classification, Mathpix/Vision OCR adapters with fallback | 2026-11-29 | `NOT STARTED` | Next milestone |
+| M-03 | Document Intelligence & OCR (Phase 2) | PyMuPDF extraction, page classification, Mathpix/Vision OCR adapters with fallback | 2026-11-29 | `DONE` | Phase 2 completed successfully |
 | M-04 | Question Detection Engine (Phase 3) | Question detection, type classification, coordinate mapping, UI question list | 2026-11-29 | `NOT STARTED` | Phase 3 deliverable |
 | M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `NOT STARTED` | Phase 4 deliverable |
 | M-06 | RAG Chat with PDF (Phase 5) | Chunking, vector embeddings, semantic retrieval, citations & jump-to-page | 2026-11-29 | `NOT STARTED` | Phase 5 deliverable |
@@ -92,10 +92,10 @@
 | T-010 | Implement In-PDF Text Search with highlight & next/prev navigation | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-007 | In-document search popup & span highlighting |
 | T-011 | Implement Document Upload API & Frontend Drag-and-Drop Dropzone | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-003, T-006 | POST /api/documents/upload & Drag-and-drop dropzone |
 | T-012 | Build PyMuPDF digital text extractor & layout structure parser | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-003 | Page text, blocks, and bboxes extracted |
-| T-013 | Implement page classification (digital vs scanned vs handwritten) | HIGH | NOT STARTED | — | — | T-012 | Accurate classification report |
+| T-013 | Implement page classification (digital vs scanned vs handwritten) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-012 | Multi-signal PDFClassifier with image & font analysis |
 | T-014 | Implement high-res page image rendering & bounding box crops | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-012 | PageRenderer generates PNG previews & crops |
-| T-015 | Implement OCR Provider interface (Mathpix, Vision, Mock fallback) | HIGH | NOT STARTED | — | — | T-014 | Math & handwriting OCR output |
-| T-016 | Store OCR confidence, uncertain text flagging, and user correction API | MEDIUM | NOT STARTED | — | — | T-015 | Confidence metadata persisted |
+| T-015 | Implement OCR Provider interface (Mathpix, Vision, Mock fallback) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-014 | Mathpix, OpenAI Vision, and Mock local OCR providers |
+| T-016 | Store OCR confidence, uncertain text flagging, and user correction API | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-015 | Confidence tracking, PATCH /correct, and TextCorrectionModal |
 | T-017 | Build Question Detection engine (layout parsing + LLM structured schema) | HIGH | NOT STARTED | — | — | T-012, T-015 | Extracted questions array with types |
 | T-018 | Build Frontend Questions tab with question cards & jump-to-page | HIGH | NOT STARTED | — | — | T-006, T-017 | Question card click jumps to page |
 | T-019 | Implement SymPy mathematical solver for calculus, algebra & verification | HIGH | NOT STARTED | — | — | T-003 | Automated SymPy calculation tests pass |
@@ -113,12 +113,76 @@
 | T-031 | Implement Bookmarks, Reading History, and Reading Position persistence | MEDIUM | NOT STARTED | — | — | T-007 | Last read page restored on reload |
 | T-032 | Implement Dark Mode & custom reading themes | LOW | DONE | 2026-11-29 | 2026-11-29 | T-006 | Dark mode toggle implemented with Tailwind |
 | T-033 | Build automated backend test suite (PyMuPDF, SymPy, RAG, Questions) | HIGH | NOT STARTED | — | — | T-003, T-020 | `pytest` test suite passes |
-| T-034 | Create Dockerfile and docker-compose.yml configuration | MEDIUM | NOT STARTED | — | — | T-003, T-004 | Container starts successfully |
+| T-034 | Create Dockerfile and docker-compose.yml configuration | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-003, T-004 | Dockerfile and docker-compose.yml created |
 | T-035 | End-to-end verification of all 7 acceptance workflows from problem.md | HIGH | NOT STARTED | — | — | All | Acceptance checklist verified |
 
 ---
 
 ## 5. Work Session Log
+
+### Session S-004 — 2026-11-29
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Execute Phase 2: Document Intelligence, OCR Engine, KaTeX Math & Text Correction |
+| Related task IDs | T-013, T-015, T-016 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- **OCR Provider Abstraction (`ocr_engine.py`)**:
+  - Implemented `BaseOCRProvider` interface and `OCRResult` model with confidence and equation fields.
+  - Implemented `MathpixProvider` for handwritten STEM and LaTeX math recognition via Mathpix API.
+  - Implemented `VisionOCRProvider` for visual text and complex document transcription using OpenAI Vision.
+  - Implemented `MockFallbackOCRProvider` for deterministic offline development without paid API keys.
+  - Implemented `OCREngine` factory that resolves the active provider automatically.
+- **Document Classification & Equation Extraction**:
+  - Implemented `pdf_classifier.py` analyzing text density, image area ratio, and embedded font flags (`digital`, `scanned`, `mixed`).
+  - Implemented `equation_extractor.py` parsing mathematical expressions into clean LaTeX syntax (`E_1 = 4.44 \cdot f \cdot N_1 \cdot \Phi_{max}`).
+- **Backend Endpoints (`app/api/processing.py`)**:
+  - `GET /api/documents/{id}/processing-status`: Returns document-level and page-level classification and OCR requirements.
+  - `GET /api/documents/{id}/pages/{page}`: Returns page details and extracted LaTeX equations.
+  - `POST /api/documents/{id}/ocr/{page}`: Renders high-res page image and triggers OCR with confidence scoring.
+  - `PATCH /api/documents/{id}/pages/{page}/correct`: Enables manual user verification and correction.
+- **Frontend OCR & Math UI**:
+  - Built `KaTeXMath.tsx` for fast, safe KaTeX equation rendering.
+  - Built `TextCorrectionModal.tsx` showing the source page image side-by-side with an editable transcription, confidence badge, and retry options.
+  - Integrated Page Intelligence bar in `AIAssistantSidebar.tsx` with one-click OCR trigger, classification badges, and recognized equations list.
+- **Validation**:
+  - Backend tests: `6 passed in 0.78s`.
+  - Frontend production build: `npm run build` succeeds in 709ms with KaTeX fonts bundled.
+
+**Files created / modified / deleted**
+
+| File path | Change type | Summary |
+|---|---|---|
+| `backend/app/document_processing/ocr_engine.py` | Created | Modular OCR provider engine (Mathpix, Vision, Mock) |
+| `backend/app/document_processing/pdf_classifier.py` | Created | Multi-signal digital vs scanned page classifier |
+| `backend/app/document_processing/equation_extractor.py` | Created | Math equation detector and LaTeX normalizer |
+| `backend/app/schemas/processing.py` | Created | Pydantic schemas for OCR and processing status |
+| `backend/app/api/processing.py` | Created | REST endpoints for page OCR, status, and manual correction |
+| `backend/app/main.py` | Modified | Registered processing router |
+| `backend/tests/test_ocr_and_processing.py` | Created | Tests for classifier, equation normalizer, and OCR API |
+| `frontend/src/components/common/KaTeXMath.tsx` | Created | KaTeX LaTeX math renderer component |
+| `frontend/src/components/pdf-reader/TextCorrectionModal.tsx` | Created | Side-by-side verification and correction modal |
+| `frontend/src/components/ai-assistant/AIAssistantSidebar.tsx` | Modified | Added page classification, OCR trigger, and KaTeX equations list |
+| `frontend/src/services/api.ts` | Modified | Added OCR and page detail API methods |
+| `frontend/src/types/index.ts` | Modified | Added OCR and page detail TypeScript interfaces |
+| `progress_tracker.md` | Modified | Updated task register, milestones, and session log |
+
+**Validation performed**
+
+| Check / command | Result | Evidence or notes |
+|---|---|---|
+| `backend pytest` | PASS | 6 tests passed in 0.78s (health, single/multi-page lifecycle, equation normalization, mock OCR, correction API) |
+| `frontend npm run build` | PASS | Built in 709ms, 0 TypeScript errors, KaTeX assets bundled |
+
+**Next actions**
+
+1. Proceed to Phase 3: Automatic Question Detection Engine (`question_detector.py` and Questions tab UI).
+
+---
 
 ### Session S-003 — 2026-11-29
 

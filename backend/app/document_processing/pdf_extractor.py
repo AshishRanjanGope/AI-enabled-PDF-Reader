@@ -1,6 +1,7 @@
 import pymupdf as fitz
 from typing import Dict, List, Any, Optional
 from pathlib import Path
+from app.document_processing.pdf_classifier import PDFClassifier
 import logging
 
 logger = logging.getLogger(__name__)
@@ -51,26 +52,19 @@ class PDFExtractor:
                         "type": "text" if (len(b) < 7 or b[6] == 0) else "image"
                     })
 
-            # Classification heuristic:
-            # If text length > 50 characters, it is digital text
-            # If text length <= 50 and images exist, scanned or visual
-            char_count = len(text.strip())
-            if char_count > 60:
-                classification = "digital"
-            elif len(images) > 0 or char_count < 20:
-                classification = "scanned"
-            else:
-                classification = "digital"
+            # Use multi-signal PDFClassifier
+            classified = PDFClassifier.classify_page(page, page_number)
 
             return {
                 "page_number": page_number,
                 "width": rect.width,
                 "height": rect.height,
                 "text": text,
-                "char_count": char_count,
+                "char_count": len(text.strip()),
                 "blocks": blocks,
-                "image_count": len(images),
-                "classification": classification
+                "image_count": classified.image_count,
+                "classification": classified.classification,
+                "requires_ocr": classified.requires_ocr,
             }
         finally:
             doc.close()

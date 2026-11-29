@@ -105,3 +105,34 @@ export interface OutlineItem {
   title: string;
   page: number;
 }
+
+export interface OCRResultData {
+  document_id: string;
+  page_number: number;
+  provider: string;
+  extracted_text: string;
+  latex_equations: string[];
+  confidence: number;
+  is_uncertain: boolean;
+  warning_message?: string;
+}
+
+export interface ExtractedEquationData {
+  raw_expression: string;
+  latex: string;
+  equation_type: string;
+  bbox?: number[];
+}
+
+export interface PageDetailData {
+  id: string;
+  document_id: string;
+  page_number: number;
+  extracted_text?: string;
+  original_page_image_path?: string;
+  extraction_method: string;
+  ocr_confidence?: number;
+  classification: string;
+  processing_status: string;
+  equations: ExtractedEquationData[];
+}

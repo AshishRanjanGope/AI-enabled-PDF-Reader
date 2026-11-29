@@ -1,4 +1,4 @@
-import type { DocumentItem, Annotation, Bookmark } from '../types';
+import type { DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData } from '../types';
 
 const API_BASE = '/api';
 
@@ -110,5 +110,41 @@ export const api = {
   async deleteBookmark(bookmarkId: string): Promise<void> {
     const res = await fetch(`${API_BASE}/bookmarks/${bookmarkId}`, { method: 'DELETE' });
     if (!res.ok && res.status !== 204) throw new Error('Failed to delete bookmark');
+  },
+
+  // Document Processing & OCR
+  async getPageDetail(documentId: string, pageNumber: number): Promise<PageDetailData> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/pages/${pageNumber}`);
+    if (!res.ok) throw new Error('Failed to fetch page detail');
+    return res.json();
+  },
+
+  async runPageOCR(documentId: string, pageNumber: number, provider?: string): Promise<OCRResultData> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/ocr/${pageNumber}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: provider || null }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'OCR failed');
+    }
+    return res.json();
+  },
+
+  async correctPageText(documentId: string, pageNumber: number, correctedText: string): Promise<PageDetailData> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/pages/${pageNumber}/correct`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ corrected_text: correctedText }),
+    });
+    if (!res.ok) throw new Error('Failed to save corrected text');
+    return res.json();
+  },
+
+  async getProcessingStatus(documentId: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/processing-status`);
+    if (!res.ok) throw new Error('Failed to fetch processing status');
+    return res.json();
   },
 };
