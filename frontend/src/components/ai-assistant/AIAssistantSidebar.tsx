@@ -12,7 +12,6 @@ import {
   ScanText,
   Edit3,
   Calculator,
-  Trash2,
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
@@ -20,6 +19,7 @@ import { api } from '../../services/api';
 import { KaTeXMath } from '../common/KaTeXMath';
 import { TextCorrectionModal } from '../pdf-reader/TextCorrectionModal';
 import { QuestionEditModal } from '../question-solver/QuestionEditModal';
+import { SolutionCard } from '../question-solver/SolutionCard';
 import type { ChatMessage, PageDetailData, DetectedQuestion } from '../../types';
 
 export const AIAssistantSidebar: React.FC = () => {
@@ -63,6 +63,8 @@ export const AIAssistantSidebar: React.FC = () => {
   const [detectingQuestions, setDetectingQuestions] = useState(false);
   const [questionFilter, setQuestionFilter] = useState<'all' | 'theory' | 'numerical' | 'derivation' | 'mcq' | 'circuit'>('all');
   const [editingQuestion, setEditingQuestion] = useState<DetectedQuestion | null>(null);
+  const [solvingQuestionIds, setSolvingQuestionIds] = useState<Record<string, boolean>>({});
+  const [solvingAll, setSolvingAll] = useState(false);
 
   // Fetch questions when document changes or questions tab is active
   useEffect(() => {
@@ -179,6 +181,31 @@ export const AIAssistantSidebar: React.FC = () => {
       setQuestions((prev) => prev.filter((q) => q.id !== qId));
     } catch (err: any) {
       alert(`Delete error: ${err.message}`);
+    }
+  };
+
+  const handleSolveQuestion = async (qId: string, style: string) => {
+    setSolvingQuestionIds((prev) => ({ ...prev, [qId]: true }));
+    try {
+      const updatedQ = await api.solveQuestion(qId, style);
+      setQuestions((prev) => prev.map((q) => (q.id === qId ? updatedQ : q)));
+    } catch (err: any) {
+      alert(`Solver error: ${err.message}`);
+    } finally {
+      setSolvingQuestionIds((prev) => ({ ...prev, [qId]: false }));
+    }
+  };
+
+  const handleSolveAllQuestions = async () => {
+    if (!currentDocument || questions.length === 0) return;
+    setSolvingAll(true);
+    try {
+      const solvedQuestions = await api.solveAllQuestions(currentDocument.id, 'exam_oriented');
+      setQuestions(solvedQuestions);
+    } catch (err: any) {
+      alert(`Batch solver error: ${err.message}`);
+    } finally {
+      setSolvingAll(false);
     }
   };
 
@@ -473,10 +500,12 @@ export const AIAssistantSidebar: React.FC = () => {
                   </button>
                   {questions.length > 0 && (
                     <button
-                      onClick={() => alert('Batch question solver will process all detected questions.')}
-                      className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline px-1"
+                      onClick={handleSolveAllQuestions}
+                      disabled={solvingAll}
+                      className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline px-1 disabled:opacity-50"
+                      title="Solve all detected questions with exam-oriented marking scheme"
                     >
-                      Solve All
+                      {solvingAll ? 'Solving All...' : 'Solve All'}
                     </button>
                   )}
                 </div>
@@ -520,83 +549,17 @@ export const AIAssistantSidebar: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {filteredQuestions.map((q) => {
-                    const typeColor =
-                      q.question_type === 'numerical'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border-amber-200'
-                        : q.question_type === 'derivation'
-                        ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400 border-purple-200'
-                        : q.question_type === 'mcq'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border-emerald-200'
-                        : q.question_type === 'circuit'
-                        ? 'bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-400 border-pink-200'
-                        : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200';
-
-                    return (
-                      <div
-                        key={q.id}
-                        className="p-3 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-lg shadow-2xs hover:border-slate-300 dark:hover:border-slate-600 transition-all space-y-2"
-                      >
-                        {/* Header: Number, Type Badge, Page Jump */}
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-1.5">
-                            <span className="font-bold text-xs text-slate-800 dark:text-slate-100">
-                              Q{q.question_number}
-                            </span>
-                            <span
-                              className={`text-[9px] font-semibold uppercase px-1.5 py-0.2 rounded border ${typeColor}`}
-                            >
-                              {q.question_type}
-                            </span>
-                          </div>
-
-                          <button
-                            onClick={() => setPage(q.page_number)}
-                            className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
-                            title="Scroll PDF to this question"
-                          >
-                            <ExternalLink className="w-2.5 h-2.5" />
-                            <span>P. {q.page_number}</span>
-                          </button>
-                        </div>
-
-                        {/* Statement */}
-                        <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed select-text font-normal">
-                          {q.question_text}
-                        </p>
-
-                        {/* Bottom Actions */}
-                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-700/50 text-xs">
-                          <div className="flex items-center space-x-1">
-                            <button
-                              onClick={() => setEditingQuestion(q)}
-                              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded"
-                              title="Edit question text or type"
-                            >
-                              <Edit3 className="w-3 h-3" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteQuestion(q.id)}
-                              className="p-1 text-slate-400 hover:text-red-500 rounded"
-                              title="Delete question"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-
-                          <button
-                            onClick={() =>
-                              alert(`Solve Question Q${q.question_number}: Solver will be activated in Phase 4.`)
-                            }
-                            className="px-2.5 py-1 bg-blue-600 text-white rounded text-[11px] font-medium hover:bg-blue-700 transition-colors shadow-2xs"
-                          >
-                            Solve
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="space-y-3">
+                  {filteredQuestions.map((q) => (
+                    <SolutionCard
+                      key={q.id}
+                      question={q}
+                      onSolve={handleSolveQuestion}
+                      onEdit={(question) => setEditingQuestion(question)}
+                      onDelete={handleDeleteQuestion}
+                      isSolving={!!solvingQuestionIds[q.id] || solvingAll}
+                    />
+                  ))}
                 </div>
               )}
             </div>

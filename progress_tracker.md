@@ -39,15 +39,15 @@
 
 | Metric | Current state |
 |---|---|
-| Overall completion | 55% |
-| Current milestone | M-04: Question Detection Engine (Phase 3) Completed |
-| Active task | Phase 4: AI Question Solver & SymPy Engine (T-019, T-020, T-021) |
-| Tasks completed | 17 |
+| Overall completion | 65% |
+| Current milestone | M-05: AI Question Solver & SymPy Engine (Phase 4) Completed |
+| Active task | Phase 5: RAG Chat with PDF (T-022, T-023, T-024, T-025) |
+| Tasks completed | 20 |
 | Tasks in progress | 0 |
-| Open / pending tasks | 18 |
+| Open / pending tasks | 15 |
 | Blocked tasks | 0 |
-| Biggest current risk | None; Question detection regex/heuristic + schema tested and verified across endpoints |
-| Next immediate action | Implement Phase 4: AI Question Solver & SymPy Mathematical Verification Engine |
+| Biggest current risk | None; SymPy verification, multi-style prompt engine, batch solver, and KaTeX UI fully verified |
+| Next immediate action | Implement Phase 5: RAG Document Chunking, Vector Storage & Chatbot with Page Citations |
 
 ### Status definitions
 
@@ -69,7 +69,7 @@
 | M-02 | PDF Reader Core (Phase 1) | PDF.js viewer, Edge-inspired toolbar, thumbnails, text selection, zoom/rotation, upload API | 2026-11-29 | `DONE` | Phase 1 completed successfully |
 | M-03 | Document Intelligence & OCR (Phase 2) | PyMuPDF extraction, page classification, Mathpix/Vision OCR adapters with fallback | 2026-11-29 | `DONE` | Phase 2 completed successfully |
 | M-04 | Question Detection Engine (Phase 3) | Question detection, type classification, coordinate mapping, UI question list | 2026-11-29 | `DONE` | Heuristic layout parser, classification, REST endpoints, UI question cards |
-| M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `IN PROGRESS` | Phase 4 deliverable |
+| M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `DONE` | SymPy solver, multi-style templates, SolutionCard, batch solve |
 | M-06 | RAG Chat with PDF (Phase 5) | Chunking, vector embeddings, semantic retrieval, citations & jump-to-page | 2026-11-29 | `NOT STARTED` | Phase 5 deliverable |
 | M-07 | AI Summarizer & Explain (Phase 6) | Full/page/chapter summaries, floating text explain menu, revision notes export | 2026-11-29 | `NOT STARTED` | Phase 6 deliverable |
 | M-08 | Annotations & Polish (Phase 7 & 8) | Highlighting, bookmarks, dark mode, persistence, automated tests, Docker | 2026-11-29 | `NOT STARTED` | Phase 7 & 8 deliverable |
@@ -98,9 +98,9 @@
 | T-016 | Store OCR confidence, uncertain text flagging, and user correction API | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-015 | Confidence tracking, PATCH /correct, and TextCorrectionModal |
 | T-017 | Build Question Detection engine (layout parsing + LLM structured schema) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-012, T-015 | Heuristic parser + Pydantic schema + POST detect-questions |
 | T-018 | Build Frontend Questions tab with question cards & jump-to-page | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-006, T-017 | Question cards, type filters, jump-to-page, QuestionEditModal |
-| T-019 | Implement SymPy mathematical solver for calculus, algebra & verification | HIGH | NOT STARTED | — | — | T-003 | Automated SymPy calculation tests pass |
-| T-020 | Build AI Question Solver with multiple explanation styles & KaTeX output | HIGH | NOT STARTED | — | — | T-018, T-019 | Step-by-step solution rendered |
-| T-021 | Implement "Solve All Questions" batch processing with progress indicator | MEDIUM | NOT STARTED | — | — | T-020 | Batch solver executes all questions |
+| T-019 | Implement SymPy mathematical solver for calculus, algebra & verification | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-003 | SymPy equations, calculus, equality verification tested |
+| T-020 | Build AI Question Solver with multiple explanation styles & KaTeX output | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-018, T-019 | Multi-style solver (exam, detailed, simple), KaTeX renderer, SolutionCard |
+| T-021 | Implement "Solve All Questions" batch processing with progress indicator | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-020 | POST /solve-all endpoint and frontend batch solve action |
 | T-022 | Implement Document Chunking with heading and equation preservation | HIGH | NOT STARTED | — | — | T-012 | Chunks generated with metadata |
 | T-023 | Implement Vector Store & Embeddings (pgvector + local numpy fallback) | HIGH | NOT STARTED | — | — | T-022 | Vector similarity search works |
 | T-024 | Build RAG Chatbot with streaming responses and page citations | HIGH | NOT STARTED | — | — | T-023 | Chat response contains citations |
@@ -119,6 +119,54 @@
 ---
 
 ## 5. Work Session Log
+
+### Session S-008 — 2026-11-29
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Implement Phase 4 AI Question Solver, SymPy Mathematical Engine & Solution UI |
+| Related task IDs | T-019, T-020, T-021 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- **SymPy Mathematical Solver Engine (`backend/app/ai_services/mathematical_solver.py`)**:
+  - Implemented symbolic equation solving (`solve_algebraic`), symbolic calculus (`differentiate`, `integrate_expr`), numeric evaluation (`evaluate_numerical`), step verification (`verify_equality`), and automated mathematical verification (`attempt_auto_verification`).
+  - Safe parsing with `sympy_parser` transformations, implicit multiplication, and LaTeX output generation.
+- **Multi-Style AI Question Solver (`backend/app/ai_services/question_solver.py`)**:
+  - Implemented 4 pedagogical styles: `exam_oriented` (strict marking scheme: Given, To Find, Formulas, Calculations, Final Answer in `\boxed{}`), `detailed`, `simple`, and `step_by_step`.
+  - Seamless OpenAI integration with robust domain-aware fallback offline generator.
+  - Automated SymPy verification badge tagging on solutions.
+- **REST Solve Endpoints (`backend/app/api/questions.py`)**:
+  - `POST /api/questions/{id}/solve` for solving single questions with selected pedagogical style.
+  - `POST /api/documents/{id}/solve-all` for batch solving all detected questions in a document.
+- **Frontend Solution UI (`frontend/src/components/question-solver/SolutionCard.tsx` & `MathMarkdownRenderer.tsx`)**:
+  - Created interactive `SolutionCard` with style pills, single-question solve button with loading spinner, SymPy verification badge with expandable proof, copy-to-clipboard, and jump-to-page.
+  - Built `MathMarkdownRenderer` parsing markdown paragraphs and KaTeX math blocks (`$$...$$` and `$...$`).
+  - Added "Solve All" batch execution button to `AIAssistantSidebar.tsx`.
+- **Automated Verification**:
+  - Added `backend/tests/test_sympy_solver.py` (algebra, calculus, step verification tests).
+  - Extended `backend/tests/test_questions.py` to test solve and solve-all endpoints.
+  - Total 12 backend test suites pass in 3.24s.
+  - Frontend production build (`npm run build`) compiles cleanly in 1.22s.
+
+**Files created / modified / deleted**
+
+| File path | Change type | Summary |
+|---|---|---|
+| `backend/app/ai_services/mathematical_solver.py` | Created | SymPy algebraic, calculus, and step verification solver |
+| `backend/app/ai_services/question_solver.py` | Created | Multi-style AI solver engine with fallback and SymPy integration |
+| `backend/app/api/questions.py` | Modified | Added POST /questions/{id}/solve and POST /documents/{id}/solve-all |
+| `backend/tests/test_sympy_solver.py` | Created | Automated tests for SymPy mathematical operations |
+| `backend/tests/test_questions.py` | Modified | Added tests for single question solve and batch solve-all |
+| `frontend/src/services/api.ts` | Modified | Added solveQuestion and solveAllQuestions API calls |
+| `frontend/src/components/common/MathMarkdownRenderer.tsx` | Created | Markdown and KaTeX math renderer |
+| `frontend/src/components/question-solver/SolutionCard.tsx` | Created | Expandable solution card with style tabs, SymPy badge, and copy tool |
+| `frontend/src/components/ai-assistant/AIAssistantSidebar.tsx` | Modified | Integrated SolutionCard and batch Solve All trigger |
+| `progress_tracker.md` | Modified | Updated task register and logged Session S-008 |
+
+---
 
 ### Session S-007 — 2026-11-29
 

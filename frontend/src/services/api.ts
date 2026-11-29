@@ -177,4 +177,31 @@ export const api = {
     const res = await fetch(`${API_BASE}/questions/${questionId}`, { method: 'DELETE' });
     if (!res.ok && res.status !== 204) throw new Error('Failed to delete question');
   },
+
+  // Question Solver
+  async solveQuestion(questionId: string, explanationStyle: string = 'exam_oriented'): Promise<DetectedQuestion> {
+    const res = await fetch(`${API_BASE}/questions/${questionId}/solve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ explanation_style: explanationStyle }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to solve question');
+    }
+    return res.json();
+  },
+
+  async solveAllQuestions(documentId: string, explanationStyle: string = 'exam_oriented'): Promise<DetectedQuestion[]> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/solve-all`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ explanation_style: explanationStyle }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to solve questions');
+    }
+    return res.json();
+  },
 };

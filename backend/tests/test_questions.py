@@ -60,7 +60,32 @@ async def test_question_detection_and_management():
         assert patch_resp.status_code == 200
         assert patch_resp.json()["question_text"] == "Updated Question 1 text: Explain conservation of energy."
 
-        # 5. Delete a question
+        # 5. Solve question with exam_oriented style
+        q3 = next(q for q in questions if q["question_number"] == "3")
+        solve_resp = await client.post(f"/api/questions/{q3['id']}/solve", json={
+            "explanation_style": "exam_oriented"
+        })
+        assert solve_resp.status_code == 200
+        solved_q = solve_resp.json()
+        assert len(solved_q["solutions"]) >= 1
+        sol = solved_q["solutions"][0]
+        assert sol["explanation_style"] == "exam_oriented"
+        assert sol["status"] == "completed"
+        assert "5.00" in sol["answer_content"] or "5" in sol["answer_content"]
+        assert sol["sympy_verification"] is not None
+        assert sol["sympy_verification"]["verified"] is True
+
+        # 6. Solve all questions in document
+        solve_all_resp = await client.post(f"/api/documents/{doc_id}/solve-all", json={
+            "explanation_style": "detailed"
+        })
+        assert solve_all_resp.status_code == 200
+        all_solved = solve_all_resp.json()
+        assert len(all_solved) >= 3
+        for item in all_solved:
+            assert len(item["solutions"]) >= 1
+
+        # 7. Delete a question
         del_resp = await client.delete(f"/api/questions/{q1_id}")
         assert del_resp.status_code == 204
 
