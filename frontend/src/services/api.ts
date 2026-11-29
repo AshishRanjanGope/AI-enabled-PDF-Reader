@@ -204,4 +204,39 @@ export const api = {
     }
     return res.json();
   },
+
+  // RAG Chat
+  async sendChatMessage(
+    documentId: string,
+    message: string,
+    history?: { role: string; content: string }[]
+  ): Promise<{ answer: string; citations: any[]; grounded: boolean }> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message,
+        conversation_history: history || [],
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Chat request failed');
+    }
+    return res.json();
+  },
+
+  async indexDocument(documentId: string): Promise<{ chunks_indexed: number; message: string }> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/index`, {
+      method: 'POST',
+    });
+    if (!res.ok) throw new Error('Failed to index document');
+    return res.json();
+  },
+
+  async getIndexStatus(documentId: string): Promise<{ is_indexed: boolean; chunk_count: number }> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/index-status`);
+    if (!res.ok) return { is_indexed: false, chunk_count: 0 };
+    return res.json();
+  },
 };

@@ -1,0 +1,128 @@
+import logging
+from typing import List, Dict, Any, Optional
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
+
+from app.database.session import get_db
+from app.models.document import Document, DocumentPage, DocumentChunk
+from app.schemas.chat import ChatRequest, ChatResponse, ChatCitation
+from app.rag.chunker import chunker
+from app.rag.vector_store import vector_store
+from app.rag.rag_engine import rag_engine
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["RAG & Chatbot"])
+
+async def ensure_document_indexed(document_id: str, db: AsyncSession) -> int:
+    """Helper to ensure document chunks are indexed before search."""
+    chunk_count_stmt = select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id == document_id)
+    count_res = await db.execute(chunk_count_stmt)
+    existing_count = count_res.scalar() or 0
+
+    if existing_count > 0:
+        return existing_count
+
+    # Fetch pages
+    pages_stmt = select(DocumentPage).where(DocumentPage.document_id == document_id).order_by(DocumentPage.page_number)
+    pages_res = await db.execute(pages_stmt)
+    pages = pages_res.scalars().all()
+
+    pages_data = [{"page_number": p.page_number, "text": p.extracted_text or ""} for p in pages]
+    chunks = chunker.chunk_document(pages_data)
+
+    if chunks:
+        indexed_count = await vector_store.index_chunks(db, document_id, chunks)
+        return indexed_count
+    return 0
+
+@router.post("/api/documents/{document_id}/index")
+async def index_document(document_id: str, db: AsyncSession = Depends(get_db)):
+    doc_stmt = select(Document).where(Document.id == document_id)
+    doc_res = await db.execute(doc_stmt)
+    doc = doc_res.scalar_one_or_none()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    pages_stmt = select(DocumentPage).where(DocumentPage.document_id == document_id).order_by(DocumentPage.page_number)
+    pages_res = await db.execute(pages_stmt)
+    pages = pages_res.scalars().all()
+
+    pages_data = [{"page_number": p.page_number, "text": p.extracted_text or ""} for p in pages]
+    chunks = chunker.chunk_document(pages_data)
+    indexed_count = await vector_store.index_chunks(db, document_id, chunks)
+
+    return {
+        "document_id": document_id,
+        "chunks_indexed": indexed_count,
+        "message": f"Successfully indexed {indexed_count} chunks for RAG."
+    }
+
+@router.get("/api/documents/{document_id}/index-status")
+async def get_index_status(document_id: str, db: AsyncSession = Depends(get_db)):
+    count_stmt = select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id == document_id)
+    res = await db.execute(count_stmt)
+    chunk_count = res.scalar() or 0
+    return {
+        "document_id": document_id,
+        "is_indexed": chunk_count > 0,
+        "chunk_count": chunk_count
+    }
+
+@router.post("/api/documents/{document_id}/chat", response_model=ChatResponse)
+async def chat_with_document(
+    document_id: str,
+    payload: ChatRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    doc_stmt = select(Document).where(Document.id == document_id)
+    doc_res = await db.execute(doc_stmt)
+    doc = doc_res.scalar_one_or_none()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    # Ensure document is indexed
+    await ensure_document_indexed(document_id, db)
+
+    # Search relevant chunks
+    search_results = await vector_store.search(db, document_id, payload.message, top_k=4)
+
+    # Generate answer with citations
+    rag_res = await rag_engine.generate_answer(
+        query=payload.message,
+        search_results=search_results,
+        conversation_history=payload.conversation_history
+    )
+
+    citations_list = [
+        ChatCitation(
+            page_number=c.page_number,
+            snippet=c.snippet,
+            relevance=c.relevance,
+            section_title=c.section_title
+        )
+        for c in rag_res.citations
+    ]
+
+    return ChatResponse(
+        answer=rag_res.answer,
+        citations=citations_list,
+        grounded=rag_res.grounded
+    )
+
+@router.get("/api/documents/{document_id}/chunks")
+async def list_chunks(document_id: str, db: AsyncSession = Depends(get_db)):
+    stmt = select(DocumentChunk).where(DocumentChunk.document_id == document_id).order_by(DocumentChunk.page_number)
+    res = await db.execute(stmt)
+    chunks = res.scalars().all()
+    return [
+        {
+            "id": c.id,
+            "page_number": c.page_number,
+            "section_title": c.section_title,
+            "content": c.content,
+            "metadata": c.extra_metadata
+        }
+        for c in chunks
+    ]

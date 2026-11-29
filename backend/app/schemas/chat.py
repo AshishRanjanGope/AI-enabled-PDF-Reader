@@ -28,3 +28,18 @@ class ExplainRequest(BaseModel):
     selected_text: str
     context: Optional[str] = None
     style: Optional[str] = "simple"  # simple, expand, example, summarize
+
+class ChatCitation(BaseModel):
+    page_number: int
+    snippet: str
+    relevance: float
+    section_title: Optional[str] = None
+
+class ChatRequest(BaseModel):
+    message: str
+    conversation_history: Optional[List[dict]] = None
+
+class ChatResponse(BaseModel):
+    answer: str
+    citations: List[ChatCitation] = []
+    grounded: bool = True

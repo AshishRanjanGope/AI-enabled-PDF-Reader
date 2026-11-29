@@ -7,7 +7,6 @@ import {
   StickyNote,
   X,
   Send,
-  ExternalLink,
   BookOpen,
   ScanText,
   Edit3,
@@ -17,6 +16,7 @@ import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
 import { api } from '../../services/api';
 import { KaTeXMath } from '../common/KaTeXMath';
+import { MathMarkdownRenderer } from '../common/MathMarkdownRenderer';
 import { TextCorrectionModal } from '../pdf-reader/TextCorrectionModal';
 import { QuestionEditModal } from '../question-solver/QuestionEditModal';
 import { SolutionCard } from '../question-solver/SolutionCard';
@@ -114,24 +114,41 @@ export const AIAssistantSidebar: React.FC = () => {
     setChatInput('');
     setChatLoading(true);
 
-    setTimeout(() => {
-      const assistantMsg: ChatMessage = {
+    try {
+      if (currentDocument) {
+        const history = messages
+          .filter((m) => m.id !== 'welcome')
+          .map((m) => ({ role: m.role, content: m.content }));
+
+        const res = await api.sendChatMessage(currentDocument.id, userMsg.content, history);
+        const assistantMsg: ChatMessage = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: res.answer,
+          citations: res.citations,
+          created_at: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, assistantMsg]);
+      } else {
+        const assistantMsg: ChatMessage = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: 'Please upload or select a document first so I can ground answers in its text.',
+          created_at: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, assistantMsg]);
+      }
+    } catch (err: any) {
+      const errorMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: `Based on page ${currentPage} of "${currentDocument?.title || 'the document'}":\n\nThis section discusses foundational principles relevant to your query: "${userMsg.content}". In subsequent sections, detailed step-by-step methodologies and mathematical derivations are systematically developed.`,
-        citations: [
-          {
-            document_title: currentDocument?.title,
-            page_number: currentPage,
-            snippet: 'Source reference from active page context',
-            relevance: 0.95,
-          },
-        ],
+        content: `Sorry, an error occurred while searching the document: ${err.message}`,
         created_at: new Date().toISOString(),
       };
-      setMessages((prev) => [...prev, assistantMsg]);
+      setMessages((prev) => [...prev, errorMsg]);
+    } finally {
       setChatLoading(false);
-    }, 800);
+    }
   };
 
   const handleGenerateExplanation = () => {
@@ -315,24 +332,30 @@ export const AIAssistantSidebar: React.FC = () => {
                     }`}
                   >
                     <div
-                      className={`max-w-[90%] rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                      className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
                         msg.role === 'user'
                           ? 'bg-blue-600 text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 shadow-xs'
                       }`}
                     >
-                      <p className="whitespace-pre-line select-text">{msg.content}</p>
+                      {msg.role === 'user' ? (
+                        <p className="whitespace-pre-line select-text">{msg.content}</p>
+                      ) : (
+                        <MathMarkdownRenderer content={msg.content} />
+                      )}
 
                       {/* Citations Pill */}
                       {msg.citations && msg.citations.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap gap-1">
+                        <div className="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Sources:</span>
                           {msg.citations.map((cite, idx) => (
                             <button
                               key={idx}
                               onClick={() => setPage(cite.page_number)}
-                              className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-200 transition-colors"
+                              title={cite.snippet || `Jump to Page ${cite.page_number}`}
+                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 hover:border-blue-300 dark:hover:bg-blue-900/60 transition-all cursor-pointer shadow-2xs"
                             >
-                              <ExternalLink className="w-2.5 h-2.5" />
+                              <BookOpen className="w-2.5 h-2.5 text-blue-600 dark:text-blue-400" />
                               <span>Page {cite.page_number}</span>
                             </button>
                           ))}

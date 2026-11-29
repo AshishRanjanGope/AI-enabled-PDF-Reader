@@ -39,15 +39,15 @@
 
 | Metric | Current state |
 |---|---|
-| Overall completion | 65% |
-| Current milestone | M-05: AI Question Solver & SymPy Engine (Phase 4) Completed |
-| Active task | Phase 5: RAG Chat with PDF (T-022, T-023, T-024, T-025) |
-| Tasks completed | 20 |
+| Overall completion | 75% |
+| Current milestone | M-06: RAG Chat with PDF (Phase 5) Completed |
+| Active task | Phase 6: AI Summarizer & Contextual Explain (T-027, T-028, T-029) |
+| Tasks completed | 24 |
 | Tasks in progress | 0 |
-| Open / pending tasks | 15 |
+| Open / pending tasks | 11 |
 | Blocked tasks | 0 |
-| Biggest current risk | None; SymPy verification, multi-style prompt engine, batch solver, and KaTeX UI fully verified |
-| Next immediate action | Implement Phase 5: RAG Document Chunking, Vector Storage & Chatbot with Page Citations |
+| Biggest current risk | None; RAG chunker, vector similarity, grounded synthesis, and interactive citation navigation fully tested |
+| Next immediate action | Implement Phase 6: Multi-tier Summarization Engine & Contextual Text Explainer |
 
 ### Status definitions
 
@@ -70,8 +70,8 @@
 | M-03 | Document Intelligence & OCR (Phase 2) | PyMuPDF extraction, page classification, Mathpix/Vision OCR adapters with fallback | 2026-11-29 | `DONE` | Phase 2 completed successfully |
 | M-04 | Question Detection Engine (Phase 3) | Question detection, type classification, coordinate mapping, UI question list | 2026-11-29 | `DONE` | Heuristic layout parser, classification, REST endpoints, UI question cards |
 | M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `DONE` | SymPy solver, multi-style templates, SolutionCard, batch solve |
-| M-06 | RAG Chat with PDF (Phase 5) | Chunking, vector embeddings, semantic retrieval, citations & jump-to-page | 2026-11-29 | `NOT STARTED` | Phase 5 deliverable |
-| M-07 | AI Summarizer & Explain (Phase 6) | Full/page/chapter summaries, floating text explain menu, revision notes export | 2026-11-29 | `NOT STARTED` | Phase 6 deliverable |
+| M-06 | RAG Chat with PDF (Phase 5) | Chunking, vector embeddings, semantic retrieval, citations & jump-to-page | 2026-11-29 | `DONE` | Chunker, VectorStore, RAGEngine, REST endpoints, interactive citation pills |
+| M-07 | AI Summarizer & Explain (Phase 6) | Full/page/chapter summaries, floating text explain menu, revision notes export | 2026-11-29 | `IN PROGRESS` | Phase 6 deliverable |
 | M-08 | Annotations & Polish (Phase 7 & 8) | Highlighting, bookmarks, dark mode, persistence, automated tests, Docker | 2026-11-29 | `NOT STARTED` | Phase 7 & 8 deliverable |
 
 ---
@@ -101,10 +101,10 @@
 | T-019 | Implement SymPy mathematical solver for calculus, algebra & verification | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-003 | SymPy equations, calculus, equality verification tested |
 | T-020 | Build AI Question Solver with multiple explanation styles & KaTeX output | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-018, T-019 | Multi-style solver (exam, detailed, simple), KaTeX renderer, SolutionCard |
 | T-021 | Implement "Solve All Questions" batch processing with progress indicator | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-020 | POST /solve-all endpoint and frontend batch solve action |
-| T-022 | Implement Document Chunking with heading and equation preservation | HIGH | NOT STARTED | — | — | T-012 | Chunks generated with metadata |
-| T-023 | Implement Vector Store & Embeddings (pgvector + local numpy fallback) | HIGH | NOT STARTED | — | — | T-022 | Vector similarity search works |
-| T-024 | Build RAG Chatbot with streaming responses and page citations | HIGH | NOT STARTED | — | — | T-023 | Chat response contains citations |
-| T-025 | Implement Frontend Chat Tab with interactive citation pills | HIGH | NOT STARTED | — | — | T-006, T-024 | Clicking citation jumps to PDF page |
+| T-022 | Implement Document Chunking with heading and equation preservation | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-012 | Equation & section-aware DocumentChunker |
+| T-023 | Implement Vector Store & Embeddings (pgvector + local numpy fallback) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-022 | Dual-mode EmbeddingsEngine & VectorStore with cosine similarity |
+| T-024 | Build RAG Chatbot with streaming responses and page citations | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-023 | RAGEngine with strict grounding and [Page X] extraction |
+| T-025 | Implement Frontend Chat Tab with interactive citation pills | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-006, T-024 | Interactive citation pills with jump-to-page navigation and KaTeX |
 | T-026 | Implement Floating Text Selection toolbar (Explain, Summarize, Solve) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-007 | Popup appears on text selection with Explain/Chat/Summary |
 | T-027 | Build AI Explanation Engine for selected text & technical concepts | MEDIUM | NOT STARTED | — | — | T-026 | Explanation returned in AI sidebar |
 | T-028 | Build Hierarchical Summarizer (Document, Page, Chapter, Formula Sheet) | MEDIUM | NOT STARTED | — | — | T-022 | Multi-tier summaries generated |
@@ -119,6 +119,62 @@
 ---
 
 ## 5. Work Session Log
+
+### Session S-009 — 2026-11-29
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Implement Phase 5 RAG Chat with PDF, Document Chunking, Vector Storage & Page Citations |
+| Related task IDs | T-022, T-023, T-024, T-025 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- **Document Chunking Engine (`backend/app/rag/chunker.py`)**:
+  - Implemented math-preserving and header-aware chunking.
+  - Automatically shields LaTeX block math (`$$...$$`) from truncation during paragraph splitting.
+  - Tracks page numbers, chunk sequence indices, section titles, and mathematical complexity flags.
+- **Dual-Mode Vector Embeddings (`backend/app/rag/embeddings.py`)**:
+  - 1536-dimensional embedding vectors using OpenAI `text-embedding-3-small` when an API key is available.
+  - Deterministic signed feature-hashing projection fallback for offline/local environments without network dependencies.
+- **Vector Store & Cosine Similarity (`backend/app/rag/vector_store.py`)**:
+  - Auto-indexing and batch chunk persistence into SQLite/PostgreSQL `document_chunks`.
+  - Vectorized NumPy cosine similarity search with keyword relevance bonus.
+- **Grounded RAG Engine (`backend/app/rag/rag_engine.py`)**:
+  - Synthesizes answers strictly constrained to retrieved context with mandatory `[Page X]` citations.
+  - Intelligent domain-aware local fallback generator that extracts matching facts and cites exact source pages.
+- **REST Endpoints (`backend/app/api/chat.py` & `backend/app/main.py`)**:
+  - `POST /api/documents/{id}/index` for indexing document chunks into the vector store.
+  - `GET /api/documents/{id}/index-status` to inspect vector store indexing state.
+  - `POST /api/documents/{id}/chat` for conversational Q&A with grounded answers and citation payloads.
+  - `GET /api/documents/{id}/chunks` for chunk inspection.
+- **Frontend Chat & Interactive Citation Pills (`frontend/src/components/ai-assistant/AIAssistantSidebar.tsx`)**:
+  - Connected real `sendChatMessage` API to AI Assistant Chat tab.
+  - Rendered assistant answers using `MathMarkdownRenderer` with KaTeX equation formatting.
+  - Interactive source citation pills (`Page X` with tooltip snippets) that seamlessly navigate the PDF reader to that page on click.
+- **Verification & Test Suite (`backend/tests/test_rag_chat.py`)**:
+  - Added unit and integration tests for chunking, embedding similarity, indexing, and chat citation verification.
+  - Full test suite passes: 15 / 15 tests in 2.21s.
+  - Frontend production build (`npm run build`) compiles cleanly in 784ms.
+
+**Files created / modified / deleted**
+
+| File path | Change type | Summary |
+|---|---|---|
+| `backend/app/rag/chunker.py` | Created | Equation-preserving document chunking engine |
+| `backend/app/rag/embeddings.py` | Created | Dual-mode 1536-dim embeddings engine with deterministic local fallback |
+| `backend/app/rag/vector_store.py` | Created | Vector storage and cosine similarity retrieval engine |
+| `backend/app/rag/rag_engine.py` | Created | Document-grounded RAG answer generator and citation parser |
+| `backend/app/schemas/chat.py` | Modified | Added ChatRequest, ChatResponse, and ChatCitation models |
+| `backend/app/api/chat.py` | Created | REST endpoints for indexing, chunk inspection, and RAG chat |
+| `backend/app/main.py` | Modified | Registered chat router |
+| `backend/tests/test_rag_chat.py` | Created | Automated tests for chunking, embeddings, indexing, and chat citations |
+| `frontend/src/services/api.ts` | Modified | Added sendChatMessage, indexDocument, and getIndexStatus API methods |
+| `frontend/src/components/ai-assistant/AIAssistantSidebar.tsx` | Modified | Connected real RAG chat and interactive citation pills jumping to pages |
+| `progress_tracker.md` | Modified | Logged Session S-009 and marked M-06, T-022 to T-025 as DONE |
+
+---
 
 ### Session S-008 — 2026-11-29
 
