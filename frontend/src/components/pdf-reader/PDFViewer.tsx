@@ -3,7 +3,7 @@ import { pdfjsLib } from '../../utils/pdfWorker';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
 import { api } from '../../services/api';
-import { Sparkles, FileText, Copy, Check, MessageSquare } from 'lucide-react';
+import { Sparkles, FileText, Copy, Check, MessageSquare, Highlighter, StickyNote } from 'lucide-react';
 
 interface SelectionMenuPos {
   x: number;
@@ -111,6 +111,17 @@ export const PDFViewer: React.FC = () => {
     }
   }, [currentPage]);
 
+  // Save reading position to localStorage
+  useEffect(() => {
+    if (!currentDocument) return;
+    try {
+      localStorage.setItem(
+        `smartpdf_reading_pos_${currentDocument.id}`,
+        JSON.stringify({ page: currentPage, scale, rotation })
+      );
+    } catch {}
+  }, [currentDocument?.id, currentPage, scale, rotation]);
+
   // Copy selected text
   const handleCopy = () => {
     if (selectionMenu?.text) {
@@ -120,8 +131,23 @@ export const PDFViewer: React.FC = () => {
     }
   };
 
+  const handleHighlight = async (color: string = '#fef08a') => {
+    if (!currentDocument || !selectionMenu?.text) return;
+    try {
+      await api.createAnnotation(currentDocument.id, {
+        page_number: currentPage,
+        annotation_type: 'highlight',
+        color,
+        selected_text: selectionMenu.text,
+      });
+      setSelectionMenu(null);
+    } catch (err: any) {
+      alert(`Highlight error: ${err.message}`);
+    }
+  };
+
   // Ask AI about selection
-  const handleAction = (tab: 'chat' | 'explain' | 'summary') => {
+  const handleAction = (tab: 'chat' | 'explain' | 'summary' | 'notes') => {
     if (selectionMenu?.text) {
       setSelectedText(selectionMenu.text);
       setRightSidebarTab(tab);
@@ -202,6 +228,24 @@ export const PDFViewer: React.FC = () => {
           >
             <FileText className="w-3.5 h-3.5" />
             <span>Summarize</span>
+          </button>
+
+          <button
+            onClick={() => handleHighlight('#fef08a')}
+            className="flex items-center space-x-1 px-2 py-1 rounded hover:bg-slate-700/80 text-xs font-medium text-amber-300"
+            title="Highlight selection"
+          >
+            <Highlighter className="w-3.5 h-3.5" />
+            <span>Highlight</span>
+          </button>
+
+          <button
+            onClick={() => handleAction('notes')}
+            className="flex items-center space-x-1 px-2 py-1 rounded hover:bg-slate-700/80 text-xs font-medium text-cyan-400"
+            title="Add note about this"
+          >
+            <StickyNote className="w-3.5 h-3.5" />
+            <span>Note</span>
           </button>
 
           <div className="w-px h-3.5 bg-slate-700 mx-0.5" />

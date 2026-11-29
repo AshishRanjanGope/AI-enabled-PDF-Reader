@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   FolderOpen,
   LayoutGrid,
@@ -7,10 +7,12 @@ import {
   Trash2,
   FileText,
   X,
+  Plus,
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
 import { api } from '../../services/api';
+import type { Bookmark } from '../../types';
 
 export const LeftSidebar: React.FC = () => {
   const {
@@ -35,6 +37,40 @@ export const LeftSidebar: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [newBookmarkTitle, setNewBookmarkTitle] = useState('');
+  const [addingBookmark, setAddingBookmark] = useState(false);
+
+  useEffect(() => {
+    if (!currentDocument) {
+      setBookmarks([]);
+      return;
+    }
+    api.getBookmarks(currentDocument.id).then(setBookmarks).catch(() => {});
+  }, [currentDocument?.id]);
+
+  const handleCreateBookmark = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentDocument) return;
+    const title = newBookmarkTitle.trim() || `Page ${currentPage} Bookmark`;
+    try {
+      const created = await api.createBookmark(currentDocument.id, currentPage, title);
+      setBookmarks((prev) => [...prev, created]);
+      setNewBookmarkTitle('');
+      setAddingBookmark(false);
+    } catch (err: any) {
+      alert(`Bookmark error: ${err.message}`);
+    }
+  };
+
+  const handleDeleteBookmark = async (bookmarkId: string) => {
+    try {
+      await api.deleteBookmark(bookmarkId);
+      setBookmarks((prev) => prev.filter((b) => b.id !== bookmarkId));
+    } catch (err: any) {
+      alert(`Delete bookmark error: ${err.message}`);
+    }
+  };
 
   if (!leftSidebarOpen) return null;
 
@@ -271,15 +307,87 @@ export const LeftSidebar: React.FC = () => {
 
         {/* TAB: BOOKMARKS */}
         {leftSidebarTab === 'bookmarks' && (
-          <div>
-            <div className="mb-2 flex items-center justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Bookmarks
+                Bookmarks ({bookmarks.length})
               </span>
+              {currentDocument && (
+                <button
+                  onClick={() => setAddingBookmark(!addingBookmark)}
+                  className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 transition-colors"
+                  title="Bookmark current page"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add P. {currentPage}</span>
+                </button>
+              )}
             </div>
-            <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-xs">
-              Click the bookmark icon in the toolbar or page context menu to save important locations.
-            </div>
+
+            {addingBookmark && (
+              <form onSubmit={handleCreateBookmark} className="p-2.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 space-y-2">
+                <input
+                  type="text"
+                  value={newBookmarkTitle}
+                  onChange={(e) => setNewBookmarkTitle(e.target.value)}
+                  placeholder={`Bookmark title (Page ${currentPage})`}
+                  className="w-full text-xs py-1.5 px-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  autoFocus
+                />
+                <div className="flex justify-end space-x-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAddingBookmark(false)}
+                    className="px-2 py-0.5 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-2.5 py-0.5 text-xs font-medium bg-blue-600 text-white rounded hover:bg-blue-700"
+                  >
+                    Save
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {bookmarks.length === 0 ? (
+              <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-xs">
+                No bookmarks saved yet. Click "Add P. {currentPage}" to save this location.
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {bookmarks.map((b) => (
+                  <div
+                    key={b.id}
+                    onClick={() => setPage(b.page_number)}
+                    className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 cursor-pointer group transition-all"
+                  >
+                    <div className="flex items-center space-x-2 truncate">
+                      <BookmarkIcon className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <div className="truncate">
+                        <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                          {b.title}
+                        </p>
+                        <p className="text-[10px] text-slate-400">Page {b.page_number}</p>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteBookmark(b.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 rounded transition-opacity"
+                      title="Delete bookmark"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

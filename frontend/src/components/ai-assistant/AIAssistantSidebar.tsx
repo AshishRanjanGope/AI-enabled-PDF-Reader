@@ -14,6 +14,8 @@ import {
   Copy,
   Check,
   Download,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
@@ -23,7 +25,7 @@ import { MathMarkdownRenderer } from '../common/MathMarkdownRenderer';
 import { TextCorrectionModal } from '../pdf-reader/TextCorrectionModal';
 import { QuestionEditModal } from '../question-solver/QuestionEditModal';
 import { SolutionCard } from '../question-solver/SolutionCard';
-import type { ChatMessage, PageDetailData, DetectedQuestion } from '../../types';
+import type { ChatMessage, PageDetailData, DetectedQuestion, Annotation } from '../../types';
 
 export const AIAssistantSidebar: React.FC = () => {
   const {
@@ -76,14 +78,22 @@ export const AIAssistantSidebar: React.FC = () => {
   const [solvingQuestionIds, setSolvingQuestionIds] = useState<Record<string, boolean>>({});
   const [solvingAll, setSolvingAll] = useState(false);
 
+  // Annotations & Notes State
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [newNoteText, setNewNoteText] = useState('');
+  const [newNoteColor, setNewNoteColor] = useState('#fef08a');
+  const [addingNote, setAddingNote] = useState(false);
+
   // Fetch questions when document changes or questions tab is active
   useEffect(() => {
     if (!currentDocument) {
       setQuestions([]);
+      setAnnotations([]);
       return;
     }
     api.getQuestions(currentDocument.id).then(setQuestions).catch(() => {});
-  }, [currentDocument?.id]);
+    api.getAnnotations(currentDocument.id).then(setAnnotations).catch(() => {});
+  }, [currentDocument?.id, rightSidebarTab]);
 
   // Fetch page details whenever current document or current page changes
   useEffect(() => {
@@ -275,6 +285,34 @@ export const AIAssistantSidebar: React.FC = () => {
       alert(`Batch solver error: ${err.message}`);
     } finally {
       setSolvingAll(false);
+    }
+  };
+
+  const handleCreateNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentDocument || !newNoteText.trim()) return;
+    try {
+      const created = await api.createAnnotation(currentDocument.id, {
+        page_number: currentPage,
+        annotation_type: 'note',
+        color: newNoteColor,
+        annotation_content: newNoteText.trim(),
+        selected_text: selectedText || undefined,
+      });
+      setAnnotations((prev) => [...prev, created]);
+      setNewNoteText('');
+      setAddingNote(false);
+    } catch (err: any) {
+      alert(`Note creation error: ${err.message}`);
+    }
+  };
+
+  const handleDeleteAnnotation = async (annId: string) => {
+    try {
+      await api.deleteAnnotation(annId);
+      setAnnotations((prev) => prev.filter((a) => a.id !== annId));
+    } catch (err: any) {
+      alert(`Delete error: ${err.message}`);
     }
   };
 
@@ -725,13 +763,135 @@ export const AIAssistantSidebar: React.FC = () => {
 
           {/* TAB: NOTES */}
           {rightSidebarTab === 'notes' && (
-            <div className="space-y-3">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                Study Notes & Highlights
-              </span>
-              <div className="text-center py-8 text-slate-400 text-xs">
-                Use the text selection menu or highlight tool to attach study notes to this document.
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                  Study Notes & Highlights ({annotations.length})
+                </span>
+                {currentDocument && (
+                  <button
+                    onClick={() => setAddingNote(!addingNote)}
+                    className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 transition-colors"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Note</span>
+                  </button>
+                )}
               </div>
+
+              {/* Add Note Form */}
+              {addingNote && (
+                <form onSubmit={handleCreateNote} className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5 shadow-xs">
+                  {selectedText && (
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 italic bg-slate-50 dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-700 truncate">
+                      "{selectedText}"
+                    </div>
+                  )}
+
+                  <textarea
+                    value={newNoteText}
+                    onChange={(e) => setNewNoteText(e.target.value)}
+                    placeholder={`Write your note for Page ${currentPage}...`}
+                    rows={3}
+                    className="w-full text-xs p-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    autoFocus
+                  />
+
+                  {/* Color Selector */}
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="flex items-center space-x-1.5">
+                      {[
+                        { color: '#fef08a', name: 'Yellow' },
+                        { color: '#bbf7d0', name: 'Green' },
+                        { color: '#bfdbfe', name: 'Blue' },
+                        { color: '#fbcfe8', name: 'Pink' },
+                      ].map((c) => (
+                        <button
+                          key={c.color}
+                          type="button"
+                          onClick={() => setNewNoteColor(c.color)}
+                          style={{ backgroundColor: c.color }}
+                          className={`w-4 h-4 rounded-full border transition-transform ${
+                            newNoteColor === c.color ? 'scale-125 border-slate-800 ring-2 ring-blue-500' : 'border-slate-300'
+                          }`}
+                          title={c.name}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setAddingNote(false)}
+                        className="px-2 py-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!newNoteText.trim()}
+                        className="px-3 py-1 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 shadow-xs"
+                      >
+                        Save Note
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {/* Annotations List */}
+              {annotations.length === 0 ? (
+                <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-xs bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-4">
+                  No notes or highlights yet. Use the selection menu in the PDF reader or click "Add Note" to create study notes.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {annotations.map((ann) => (
+                    <div
+                      key={ann.id}
+                      className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-2 transition-all hover:border-slate-300 dark:hover:border-slate-600"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => setPage(ann.page_number)}
+                            className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:underline"
+                          >
+                            <BookOpen className="w-2.5 h-2.5" />
+                            <span>Page {ann.page_number}</span>
+                          </button>
+                          <span
+                            style={{ backgroundColor: ann.color }}
+                            className="text-[9px] uppercase font-bold px-1.5 py-0.2 rounded text-slate-800"
+                          >
+                            {ann.annotation_type}
+                          </span>
+                        </div>
+
+                        <button
+                          onClick={() => handleDeleteAnnotation(ann.id)}
+                          className="p-1 text-slate-400 hover:text-red-500 rounded transition-colors"
+                          title="Delete note"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      {ann.selected_text && (
+                        <div className="text-[11px] text-slate-600 dark:text-slate-300 italic pl-2 border-l-2 border-slate-300 dark:border-slate-600">
+                          "{ann.selected_text}"
+                        </div>
+                      )}
+
+                      {ann.annotation_content && (
+                        <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed font-normal select-text">
+                          {ann.annotation_content}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
