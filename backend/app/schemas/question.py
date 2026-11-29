@@ -30,3 +30,8 @@ class QuestionResponse(BaseModel):
 
 class QuestionSolveRequest(BaseModel):
     explanation_style: Optional[str] = "step_by_step"  # simple, detailed, exam_oriented, step_by_step, short
+
+class QuestionUpdate(BaseModel):
+    question_text: Optional[str] = None
+    question_type: Optional[str] = None
+    question_number: Optional[str] = None

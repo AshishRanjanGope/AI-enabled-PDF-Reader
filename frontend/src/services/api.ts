@@ -1,4 +1,4 @@
-import type { DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData } from '../types';
+import type { DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData, DetectedQuestion } from '../types';
 
 const API_BASE = '/api';
 
@@ -146,5 +146,35 @@ export const api = {
     const res = await fetch(`${API_BASE}/documents/${documentId}/processing-status`);
     if (!res.ok) throw new Error('Failed to fetch processing status');
     return res.json();
+  },
+
+  // Question Detection
+  async detectQuestions(documentId: string): Promise<DetectedQuestion[]> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/detect-questions`, {
+      method: 'POST',
+    });
+    if (!res.ok) throw new Error('Failed to detect questions');
+    return res.json();
+  },
+
+  async getQuestions(documentId: string): Promise<DetectedQuestion[]> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/questions`);
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async updateQuestion(questionId: string, data: Partial<DetectedQuestion>): Promise<DetectedQuestion> {
+    const res = await fetch(`${API_BASE}/questions/${questionId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update question');
+    return res.json();
+  },
+
+  async deleteQuestion(questionId: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/questions/${questionId}`, { method: 'DELETE' });
+    if (!res.ok && res.status !== 204) throw new Error('Failed to delete question');
   },
 };

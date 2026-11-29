@@ -39,15 +39,15 @@
 
 | Metric | Current state |
 |---|---|
-| Overall completion | 45% |
-| Current milestone | M-03: Document Intelligence & OCR (Phase 2) Completed |
-| Active task | Phase 2 Complete — Preparing Phase 3 (Question Detection Engine) |
-| Tasks completed | 15 |
+| Overall completion | 55% |
+| Current milestone | M-04: Question Detection Engine (Phase 3) Completed |
+| Active task | Phase 4: AI Question Solver & SymPy Engine (T-019, T-020, T-021) |
+| Tasks completed | 17 |
 | Tasks in progress | 0 |
-| Open / pending tasks | 20 |
+| Open / pending tasks | 18 |
 | Blocked tasks | 0 |
-| Biggest current risk | None; OCR providers (Mathpix, Vision, Mock) and KaTeX equation extraction tested and verified |
-| Next immediate action | Implement Phase 3: Automatic Question Detection Engine |
+| Biggest current risk | None; Question detection regex/heuristic + schema tested and verified across endpoints |
+| Next immediate action | Implement Phase 4: AI Question Solver & SymPy Mathematical Verification Engine |
 
 ### Status definitions
 
@@ -68,8 +68,8 @@
 | M-01 | Environment & Project Setup | Monorepo structure, FastAPI backend, Vite+React frontend, dependencies installed | 2026-11-29 | `DONE` | Phase 0 completed successfully |
 | M-02 | PDF Reader Core (Phase 1) | PDF.js viewer, Edge-inspired toolbar, thumbnails, text selection, zoom/rotation, upload API | 2026-11-29 | `DONE` | Phase 1 completed successfully |
 | M-03 | Document Intelligence & OCR (Phase 2) | PyMuPDF extraction, page classification, Mathpix/Vision OCR adapters with fallback | 2026-11-29 | `DONE` | Phase 2 completed successfully |
-| M-04 | Question Detection Engine (Phase 3) | Question detection, type classification, coordinate mapping, UI question list | 2026-11-29 | `NOT STARTED` | Phase 3 deliverable |
-| M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `NOT STARTED` | Phase 4 deliverable |
+| M-04 | Question Detection Engine (Phase 3) | Question detection, type classification, coordinate mapping, UI question list | 2026-11-29 | `DONE` | Heuristic layout parser, classification, REST endpoints, UI question cards |
+| M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `IN PROGRESS` | Phase 4 deliverable |
 | M-06 | RAG Chat with PDF (Phase 5) | Chunking, vector embeddings, semantic retrieval, citations & jump-to-page | 2026-11-29 | `NOT STARTED` | Phase 5 deliverable |
 | M-07 | AI Summarizer & Explain (Phase 6) | Full/page/chapter summaries, floating text explain menu, revision notes export | 2026-11-29 | `NOT STARTED` | Phase 6 deliverable |
 | M-08 | Annotations & Polish (Phase 7 & 8) | Highlighting, bookmarks, dark mode, persistence, automated tests, Docker | 2026-11-29 | `NOT STARTED` | Phase 7 & 8 deliverable |
@@ -96,8 +96,8 @@
 | T-014 | Implement high-res page image rendering & bounding box crops | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-012 | PageRenderer generates PNG previews & crops |
 | T-015 | Implement OCR Provider interface (Mathpix, Vision, Mock fallback) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-014 | Mathpix, OpenAI Vision, and Mock local OCR providers |
 | T-016 | Store OCR confidence, uncertain text flagging, and user correction API | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-015 | Confidence tracking, PATCH /correct, and TextCorrectionModal |
-| T-017 | Build Question Detection engine (layout parsing + LLM structured schema) | HIGH | NOT STARTED | — | — | T-012, T-015 | Extracted questions array with types |
-| T-018 | Build Frontend Questions tab with question cards & jump-to-page | HIGH | NOT STARTED | — | — | T-006, T-017 | Question card click jumps to page |
+| T-017 | Build Question Detection engine (layout parsing + LLM structured schema) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-012, T-015 | Heuristic parser + Pydantic schema + POST detect-questions |
+| T-018 | Build Frontend Questions tab with question cards & jump-to-page | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-006, T-017 | Question cards, type filters, jump-to-page, QuestionEditModal |
 | T-019 | Implement SymPy mathematical solver for calculus, algebra & verification | HIGH | NOT STARTED | — | — | T-003 | Automated SymPy calculation tests pass |
 | T-020 | Build AI Question Solver with multiple explanation styles & KaTeX output | HIGH | NOT STARTED | — | — | T-018, T-019 | Step-by-step solution rendered |
 | T-021 | Implement "Solve All Questions" batch processing with progress indicator | MEDIUM | NOT STARTED | — | — | T-020 | Batch solver executes all questions |
@@ -119,6 +119,48 @@
 ---
 
 ## 5. Work Session Log
+
+### Session S-007 — 2026-11-29
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Complete Phase 3 Question Detection Engine & Integration Tests |
+| Related task IDs | T-017, T-018, T-033 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- **Automated Question Detection Engine (`backend/app/document_processing/question_detector.py`)**:
+  - Implemented multi-pattern regex header parser for main questions and sub-questions (e.g. `Question 1:`, `Q.1`, `(1)`, `1.`, `(a)`, `(i)`).
+  - Implemented heuristic classification for question types: `theory`, `numerical`, `derivation`, `mcq`, `circuit`.
+  - Structured Pydantic models for request/response payloads (`backend/app/schemas/question.py`).
+- **REST Endpoints (`backend/app/api/questions.py`)**:
+  - `POST /api/documents/{id}/detect-questions` for auto-detecting and persisting questions.
+  - `GET /api/documents/{id}/questions` for retrieving extracted questions sorted by page and order.
+  - `PATCH /api/questions/{id}` for manual edits to question text, type, and parameters.
+  - `DELETE /api/questions/{id}` for removing questions.
+- **Frontend Integration (`frontend/src/components/ai-assistant/AIAssistantSidebar.tsx` & `QuestionEditModal.tsx`)**:
+  - Added "Questions" tab in AI sidebar with badge counters, filter chips by question type (`all`, `theory`, `numerical`, `derivation`, `mcq`), and quick detection button.
+  - Interactive question cards showing question badge, question text, page number, jump-to-page navigation, and modal editing/deletion.
+- **Automated Integration Tests (`backend/tests/test_questions.py`)**:
+  - Added end-to-end test suite testing detection, classification verification (theory, derivation, numerical), GET retrieval, PATCH editing, and DELETE.
+  - All 8 test suites passing cleanly.
+
+**Files created / modified / deleted**
+
+| File path | Change type | Summary |
+|---|---|---|
+| `backend/app/document_processing/question_detector.py` | Created | Heuristic layout parser and question classifier |
+| `backend/app/schemas/question.py` | Modified | Question schemas for request, response, and updates |
+| `backend/app/api/questions.py` | Created | REST endpoints for question detection, query, patch, and delete |
+| `backend/tests/test_questions.py` | Created | Automated test suite for question detection and management |
+| `frontend/src/components/question-solver/QuestionEditModal.tsx` | Created | Modal dialog for editing detected question text and type |
+| `frontend/src/components/ai-assistant/AIAssistantSidebar.tsx` | Modified | Questions tab with type filter chips, cards, jump-to-page, and edit/delete actions |
+| `frontend/src/services/api.ts` | Modified | Question API service functions |
+| `progress_tracker.md` | Modified | Logged Session S-007 and marked M-04, T-017, T-018 as DONE |
+
+---
 
 ### Session S-006 — 2026-11-29
 

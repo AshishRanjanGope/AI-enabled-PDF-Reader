@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.database.session import init_db
-from app.api import health, documents, annotations, processing
+from app.api import health, documents, annotations, processing, questions
 import logging
 
 logging.basicConfig(
@@ -42,6 +42,7 @@ app.include_router(health.router)
 app.include_router(documents.router)
 app.include_router(annotations.router)
 app.include_router(processing.router)
+app.include_router(questions.router)
 
 @app.get("/")
 async def root():
