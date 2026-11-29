@@ -1,8 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, Text, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from app.database.session import Base
+
+def utc_now():
+    return datetime.now(timezone.utc)
 
 class Summary(Base):
     __tablename__ = "summaries"
@@ -15,6 +18,6 @@ class Summary(Base):
     content = Column(Text, nullable=False)
     key_points = Column(JSON, nullable=True)
     formulas = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
 
     document = relationship("Document", back_populates="summaries")

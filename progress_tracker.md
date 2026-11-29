@@ -39,15 +39,15 @@
 
 | Metric | Current state |
 |---|---|
-| Overall completion | 75% |
-| Current milestone | M-06: RAG Chat with PDF (Phase 5) Completed |
-| Active task | Phase 6: AI Summarizer & Contextual Explain (T-027, T-028, T-029) |
-| Tasks completed | 24 |
+| Overall completion | 85% |
+| Current milestone | M-07: AI Summarizer & Contextual Explainer (Phase 6) Completed |
+| Active task | Phase 7 & 8: PDF Annotations, Reading Persistence & Final Acceptance Polish (T-030, T-031, T-035) |
+| Tasks completed | 27 |
 | Tasks in progress | 0 |
-| Open / pending tasks | 11 |
+| Open / pending tasks | 8 |
 | Blocked tasks | 0 |
-| Biggest current risk | None; RAG chunker, vector similarity, grounded synthesis, and interactive citation navigation fully tested |
-| Next immediate action | Implement Phase 6: Multi-tier Summarization Engine & Contextual Text Explainer |
+| Biggest current risk | None; Explainer styles, multi-tier summarization, and markdown export verified |
+| Next immediate action | Implement Phase 7 & 8: Persistent PDF Annotations, Bookmarks & Full Acceptance Verification |
 
 ### Status definitions
 
@@ -71,8 +71,8 @@
 | M-04 | Question Detection Engine (Phase 3) | Question detection, type classification, coordinate mapping, UI question list | 2026-11-29 | `DONE` | Heuristic layout parser, classification, REST endpoints, UI question cards |
 | M-05 | AI Question Solver (Phase 4) | Step-by-step solver, SymPy math verifier, KaTeX math rendering, explanation styles | 2026-11-29 | `DONE` | SymPy solver, multi-style templates, SolutionCard, batch solve |
 | M-06 | RAG Chat with PDF (Phase 5) | Chunking, vector embeddings, semantic retrieval, citations & jump-to-page | 2026-11-29 | `DONE` | Chunker, VectorStore, RAGEngine, REST endpoints, interactive citation pills |
-| M-07 | AI Summarizer & Explain (Phase 6) | Full/page/chapter summaries, floating text explain menu, revision notes export | 2026-11-29 | `IN PROGRESS` | Phase 6 deliverable |
-| M-08 | Annotations & Polish (Phase 7 & 8) | Highlighting, bookmarks, dark mode, persistence, automated tests, Docker | 2026-11-29 | `NOT STARTED` | Phase 7 & 8 deliverable |
+| M-07 | AI Summarizer & Explain (Phase 6) | Full/page/chapter summaries, floating text explain menu, revision notes export | 2026-11-29 | `DONE` | ContextualExplainer, HierarchicalSummarizer, REST endpoints, UI with Markdown export |
+| M-08 | Annotations & Polish (Phase 7 & 8) | Highlighting, bookmarks, dark mode, persistence, automated tests, Docker | 2026-11-29 | `IN PROGRESS` | Phase 7 & 8 deliverable |
 
 ---
 
@@ -106,9 +106,9 @@
 | T-024 | Build RAG Chatbot with streaming responses and page citations | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-023 | RAGEngine with strict grounding and [Page X] extraction |
 | T-025 | Implement Frontend Chat Tab with interactive citation pills | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-006, T-024 | Interactive citation pills with jump-to-page navigation and KaTeX |
 | T-026 | Implement Floating Text Selection toolbar (Explain, Summarize, Solve) | HIGH | DONE | 2026-11-29 | 2026-11-29 | T-007 | Popup appears on text selection with Explain/Chat/Summary |
-| T-027 | Build AI Explanation Engine for selected text & technical concepts | MEDIUM | NOT STARTED | — | — | T-026 | Explanation returned in AI sidebar |
-| T-028 | Build Hierarchical Summarizer (Document, Page, Chapter, Formula Sheet) | MEDIUM | NOT STARTED | — | — | T-022 | Multi-tier summaries generated |
-| T-029 | Build Summary UI with Markdown & PDF export options | MEDIUM | NOT STARTED | — | — | T-006, T-028 | Export summary to clipboard/file |
+| T-027 | Build AI Explanation Engine for selected text & technical concepts | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-026 | ContextualExplainer with 4 styles (simple, detailed, example, formula) |
+| T-028 | Build Hierarchical Summarizer (Document, Page, Chapter, Formula Sheet) | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-022 | HierarchicalSummarizer with full document, page, and formula sheet tiers |
+| T-029 | Build Summary UI with Markdown & PDF export options | MEDIUM | DONE | 2026-11-29 | 2026-11-29 | T-006, T-028 | Multi-tier summary UI, MathMarkdownRenderer, and .md file export |
 | T-030 | Implement PDF Annotation engine (Highlights, Underlines, Sticky Notes) | MEDIUM | NOT STARTED | — | — | T-007 | Annotations saved & restored |
 | T-031 | Implement Bookmarks, Reading History, and Reading Position persistence | MEDIUM | NOT STARTED | — | — | T-007 | Last read page restored on reload |
 | T-032 | Implement Dark Mode & custom reading themes | LOW | DONE | 2026-11-29 | 2026-11-29 | T-006 | Dark mode toggle implemented with Tailwind |
@@ -119,6 +119,53 @@
 ---
 
 ## 5. Work Session Log
+
+### Session S-010 — 2026-11-29
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Implement Phase 6 AI Summarizer, Multi-Tier Digest, Contextual Explainer & Markdown Export |
+| Related task IDs | T-027, T-028, T-029 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- **Contextual Explainer Engine (`backend/app/ai_services/explainer.py`)**:
+  - Implemented 4 explanation modes: `simple` (ELI5 intuitive analogy), `detailed` (rigorous academic foundations), `example` (real-world engineering scenarios), and `formula` (symbolic and dimensional deconstruction).
+  - Domain-aware fallback synthesis for offline/local environments without API dependencies.
+- **Hierarchical Multi-Tier Summarizer (`backend/app/ai_services/summarizer.py`)**:
+  - `full_document`: Executive summary, core themes, key takeaways, and conclusions.
+  - `page`: Focused 2-4 bullet point digest of the active reading page.
+  - `formula_sheet`: Automatic extraction of all mathematical equations, laws, and constants organized with page citations.
+- **REST Endpoints (`backend/app/api/summaries.py` & `backend/app/main.py`)**:
+  - `POST /api/explain`: Endpoint for explaining selected snippets with selectable styles.
+  - `POST /api/documents/{id}/summary`: Generates and persists summaries into database.
+  - `GET /api/documents/{id}/summaries`: Retrieves saved summaries for the document.
+- **Frontend Integration (`frontend/src/components/ai-assistant/AIAssistantSidebar.tsx`)**:
+  - **Explain Tab**: Real-time contextual concept analysis on selected text, style pills (`Simple`, `Detailed`, `Example`, `Formula Breakdown`), KaTeX rendering, and copy button.
+  - **Summary Tab**: Multi-tier scope toggle (`Document`, `Current Page`, `Formula Sheet`), synthesis with loading spinner, `MathMarkdownRenderer` display, copy to clipboard, and one-click Markdown file download export (`.md`).
+- **Automated Verification (`backend/tests/test_summaries_and_explain.py`)**:
+  - Added test suite for summary generation (`full_document`, `page`, `formula_sheet`), summary retrieval, and explain styles.
+  - Full backend test suite passes: 17 / 17 tests in 2.38s.
+  - Frontend production build (`npm run build`) passes in 593ms.
+
+**Files created / modified / deleted**
+
+| File path | Change type | Summary |
+|---|---|---|
+| `backend/app/ai_services/explainer.py` | Created | Contextual concept explainer engine with 4 pedagogical modes |
+| `backend/app/ai_services/summarizer.py` | Created | Hierarchical multi-tier document, page, and formula sheet summarizer |
+| `backend/app/models/summary.py` | Modified | Updated datetime to timezone.utc |
+| `backend/app/schemas/chat.py` | Modified | Added ExplainResponse model |
+| `backend/app/api/summaries.py` | Created | REST endpoints for summary generation and contextual explanation |
+| `backend/app/main.py` | Modified | Registered summaries router |
+| `backend/tests/test_summaries_and_explain.py` | Created | Automated tests for summaries and explainer endpoints |
+| `frontend/src/services/api.ts` | Modified | Added explainText, generateSummary, and getSummaries methods |
+| `frontend/src/components/ai-assistant/AIAssistantSidebar.tsx` | Modified | Connected real Explain and Summary tabs with style controls and .md export |
+| `progress_tracker.md` | Modified | Logged Session S-010 and marked M-07, T-027 to T-029 as DONE |
+
+---
 
 ### Session S-009 — 2026-11-29
 

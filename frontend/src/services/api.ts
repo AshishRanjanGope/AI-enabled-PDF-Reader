@@ -239,4 +239,62 @@ export const api = {
     if (!res.ok) return { is_indexed: false, chunk_count: 0 };
     return res.json();
   },
+
+  // AI Explainer & Summarizer
+  async explainText(
+    selectedText: string,
+    context?: string,
+    style: string = 'simple'
+  ): Promise<{ explanation: string; style: string; concepts: string[]; formulas: string[] }> {
+    const res = await fetch(`${API_BASE}/explain`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        selected_text: selectedText,
+        context,
+        style,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Explanation failed');
+    }
+    return res.json();
+  },
+
+  async generateSummary(
+    documentId: string,
+    summaryType: string = 'full_document',
+    pageNumber?: number
+  ): Promise<{
+    id: string;
+    document_id: string;
+    summary_type: string;
+    page_number?: number;
+    title?: string;
+    content: string;
+    key_points?: string[];
+    formulas?: string[];
+    created_at: string;
+  }> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        summary_type: summaryType,
+        page_number: pageNumber,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Summary generation failed');
+    }
+    return res.json();
+  },
+
+  async getSummaries(documentId: string): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/summaries`);
+    if (!res.ok) return [];
+    return res.json();
+  },
 };

@@ -27,7 +27,13 @@ class ConversationResponse(BaseModel):
 class ExplainRequest(BaseModel):
     selected_text: str
     context: Optional[str] = None
-    style: Optional[str] = "simple"  # simple, expand, example, summarize
+    style: Optional[str] = "simple"  # simple, detailed, example, formula
+
+class ExplainResponse(BaseModel):
+    explanation: str
+    style: str
+    concepts: List[str] = []
+    formulas: List[str] = []
 
 class ChatCitation(BaseModel):
     page_number: int

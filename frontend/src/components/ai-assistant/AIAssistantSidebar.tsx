@@ -11,6 +11,9 @@ import {
   ScanText,
   Edit3,
   Calculator,
+  Copy,
+  Check,
+  Download,
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
@@ -49,9 +52,16 @@ export const AIAssistantSidebar: React.FC = () => {
   const [chatLoading, setChatLoading] = useState(false);
 
   // Explain tab state
-  const [explainStyle, setExplainStyle] = useState<'simple' | 'detailed' | 'example'>('simple');
+  const [explainStyle, setExplainStyle] = useState<'simple' | 'detailed' | 'example' | 'formula'>('simple');
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explaining, setExplaining] = useState(false);
+  const [explainCopied, setExplainCopied] = useState(false);
+
+  // Summary tab state
+  const [summaryType, setSummaryType] = useState<'full_document' | 'page' | 'formula_sheet'>('full_document');
+  const [summaryContent, setSummaryContent] = useState<string | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryCopied, setSummaryCopied] = useState(false);
 
   // Page Intelligence & OCR State
   const [pageDetail, setPageDetail] = useState<PageDetailData | null>(null);
@@ -151,15 +161,57 @@ export const AIAssistantSidebar: React.FC = () => {
     }
   };
 
-  const handleGenerateExplanation = () => {
+  const handleGenerateExplanation = async () => {
     if (!selectedText) return;
     setExplaining(true);
-    setTimeout(() => {
-      setExplanation(
-        `### Explanation (${explainStyle.toUpperCase()} MODE)\n\n**Concept / Selected Snippet:**\n> "${selectedText}"\n\n**Intuitive Breakdown:**\n1. **Core Meaning:** This represents a fundamental concept where key properties remain invariant.\n2. **Practical Analogy:** Imagine a self-balancing system adjusting in real-time to preserve stability.\n3. **Key Takeaway:** Always evaluate units and boundary conditions when working with this relationship.`
-      );
+    try {
+      const res = await api.explainText(selectedText, pageDetail?.extracted_text, explainStyle);
+      setExplanation(res.explanation);
+    } catch (err: any) {
+      alert(`Explanation error: ${err.message}`);
+    } finally {
       setExplaining(false);
-    }, 700);
+    }
+  };
+
+  const handleCopyExplanation = () => {
+    if (!explanation) return;
+    navigator.clipboard.writeText(explanation);
+    setExplainCopied(true);
+    setTimeout(() => setExplainCopied(false), 2000);
+  };
+
+  const handleGenerateSummary = async (typeToUse?: 'full_document' | 'page' | 'formula_sheet') => {
+    if (!currentDocument) return;
+    const targetType = typeToUse || summaryType;
+    setSummaryType(targetType);
+    setSummaryLoading(true);
+    try {
+      const res = await api.generateSummary(currentDocument.id, targetType, currentPage);
+      setSummaryContent(res.content);
+    } catch (err: any) {
+      alert(`Summary error: ${err.message}`);
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+
+  const handleCopySummary = () => {
+    if (!summaryContent) return;
+    navigator.clipboard.writeText(summaryContent);
+    setSummaryCopied(true);
+    setTimeout(() => setSummaryCopied(false), 2000);
+  };
+
+  const handleDownloadSummaryMarkdown = () => {
+    if (!summaryContent) return;
+    const blob = new Blob([summaryContent], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${currentDocument?.title || 'document'}_${summaryType}_summary.md`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleTriggerPageOCR = async () => {
@@ -436,18 +488,23 @@ export const AIAssistantSidebar: React.FC = () => {
                 <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
                   Explanation Style
                 </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['simple', 'detailed', 'example'] as const).map((style) => (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: 'simple', label: 'Simple (Intuitive)' },
+                    { id: 'detailed', label: 'Detailed (Academic)' },
+                    { id: 'example', label: 'Practical Examples' },
+                    { id: 'formula', label: 'Formula Breakdown' },
+                  ].map((style) => (
                     <button
-                      key={style}
-                      onClick={() => setExplainStyle(style)}
-                      className={`py-1 text-xs font-medium rounded-md capitalize border transition-all ${
-                        explainStyle === style
+                      key={style.id}
+                      onClick={() => setExplainStyle(style.id as any)}
+                      className={`py-1.5 px-2 text-xs font-medium rounded-md border text-center transition-all ${
+                        explainStyle === style.id
                           ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
-                      {style}
+                      {style.label}
                     </button>
                   ))}
                 </div>
@@ -456,15 +513,33 @@ export const AIAssistantSidebar: React.FC = () => {
               <button
                 onClick={handleGenerateExplanation}
                 disabled={!selectedText || explaining}
-                className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5"
+                className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5 shadow-xs"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{explaining ? 'Analyzing Concept...' : 'Explain Selected Concept'}</span>
+                <Sparkles className={`w-3.5 h-3.5 ${explaining ? 'animate-spin' : ''}`} />
+                <span>{explaining ? 'Generating Explanation...' : 'Explain Selected Concept'}</span>
               </button>
 
               {explanation && (
-                <div className="p-3 rounded-lg bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-2 select-text shadow-xs">
-                  <div className="whitespace-pre-line">{explanation}</div>
+                <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-3 select-text shadow-xs">
+                  <MathMarkdownRenderer content={explanation} />
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-end">
+                    <button
+                      onClick={handleCopyExplanation}
+                      className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                    >
+                      {explainCopied ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-500" />
+                          <span className="text-emerald-500">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -473,32 +548,92 @@ export const AIAssistantSidebar: React.FC = () => {
           {/* TAB: SUMMARY */}
           {rightSidebarTab === 'summary' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Summary Options
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-left hover:border-blue-400 transition-colors">
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-200">Current Page</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">Page {currentPage} breakdown</p>
-                </button>
-                <button className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-left hover:border-blue-400 transition-colors">
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-200">Entire Document</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">Hierarchical overview</p>
-                </button>
-              </div>
-
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-2">
-                <div className="flex items-center space-x-1.5 text-blue-600 dark:text-blue-400 font-medium">
-                  <BookOpen className="w-4 h-4" />
-                  <span>Executive Overview</span>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                  Summary Scope
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'full_document', label: 'Document' },
+                    { id: 'page', label: `Page ${currentPage}` },
+                    { id: 'formula_sheet', label: 'Formula Sheet' },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => setSummaryType(item.id as any)}
+                      className={`py-1.5 px-1 text-xs font-medium rounded-md border text-center transition-all ${
+                        summaryType === item.id
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
-                <p className="text-slate-600 dark:text-slate-300">
-                  Document "{currentDocument?.title || 'Active Document'}" contains {currentDocument?.page_count || 1} pages. It has been classified as a {currentDocument?.document_type || 'digital'} document.
-                </p>
               </div>
+
+              <button
+                onClick={() => handleGenerateSummary()}
+                disabled={summaryLoading || !currentDocument}
+                className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5 shadow-xs"
+              >
+                <Sparkles className={`w-3.5 h-3.5 ${summaryLoading ? 'animate-spin' : ''}`} />
+                <span>
+                  {summaryLoading
+                    ? 'Synthesizing Summary...'
+                    : summaryType === 'formula_sheet'
+                    ? 'Generate Formula Sheet'
+                    : summaryType === 'page'
+                    ? `Summarize Page ${currentPage}`
+                    : 'Summarize Full Document'}
+                </span>
+              </button>
+
+              {summaryContent ? (
+                <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-3 select-text shadow-xs">
+                  <MathMarkdownRenderer content={summaryContent} />
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between">
+                    <span className="text-[10px] text-slate-400 capitalize">{summaryType.replace('_', ' ')}</span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={handleCopySummary}
+                        className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                      >
+                        {summaryCopied ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-500" />
+                            <span className="text-emerald-500">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        onClick={handleDownloadSummaryMarkdown}
+                        className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline transition-colors"
+                        title="Download Markdown summary file"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Export .md</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-2">
+                  <div className="flex items-center space-x-1.5 text-blue-600 dark:text-blue-400 font-medium">
+                    <BookOpen className="w-4 h-4" />
+                    <span>Executive Overview</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">
+                    Document "{currentDocument?.title || 'Active Document'}" contains {currentDocument?.page_count || 1} pages. Click the button above to generate a multi-tier summary or formula cheat sheet.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
