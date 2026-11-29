@@ -120,6 +120,35 @@
 
 ## 5. Work Session Log
 
+### Session S-012 — 2026-11-30
+
+| Field | Details |
+|---|---|
+| Agent / model | Gemini 3.8 Flash |
+| Session objective | Fix touch/trackpad pinch-to-zoom, render persistent text highlights on PDF, and enable full multimodal Vision OCR for handwritten notes |
+| Related task IDs | T-007, T-008, T-015, T-024, T-030 |
+| Session result | COMPLETED |
+
+**Work completed**
+
+- **Touch & Trackpad Pinch-to-Zoom (`PDFViewer.tsx`)**:
+  - Implemented multi-touch pinch distance tracking (`onTouchStart`, `onTouchMove`, `onTouchEnd`) calculating relative touch Euclidean distance and adjusting viewer `scale` dynamically.
+  - Implemented trackpad pinch gesture listener (`wheel` with `e.ctrlKey`) allowing seamless zooming on laptops and touchpads.
+- **Persistent Visual Highlighting (`PDFViewer.tsx` & `api.ts`)**:
+  - Connected `PDFViewer` to load saved annotations from `/api/documents/{id}/annotations`.
+  - Passed page-level annotations to `PDFPageRenderer` and styled matching text layer elements with persistent yellow highlights (`rgba(254, 240, 138, 0.85)` with border glow).
+  - Added instant toast notification and immediate visual feedback when selecting and highlighting text.
+- **Handwritten Notes AI Reading & Vision OCR (`ocr_engine.py`, `config.py`, `chat.py`, `processing.py`, `AIAssistantSidebar.tsx`)**:
+  - Updated `active_vision_model` so Google Gemini automatically uses `gemini-flash-lite-latest` for multimodal vision instead of defaulting to OpenAI's `gpt-4o`.
+  - Added `POST /api/documents/{id}/ocr-all` to batch transcribe all pages of a handwritten PDF with one click.
+  - Enhanced `ensure_document_indexed` in `chat.py` to auto-trigger OCR when handwritten PDFs have empty digital text, ensuring AI can answer questions about handwritten documents.
+  - Added prominent "Transcribe Handwritten Notes with AI" button and detection banner in `AIAssistantSidebar.tsx`.
+- **Verification**:
+  - Full backend test suite passing: 18 / 18 tests.
+  - Frontend production build (`npm run build`) passing cleanly in 1.09s.
+
+---
+
 ### Session S-011 — 2026-11-29
 
 | Field | Details |
