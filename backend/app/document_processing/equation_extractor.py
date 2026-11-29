@@ -51,7 +51,7 @@ class EquationExtractor:
 
     @staticmethod
     def normalize_to_latex(expression: str) -> str:
-        """
+        r"""
         Converts standard plain-text math notation into clean LaTeX syntax.
         Example: 'E1 = 4.44 * f * N1 * Phi_max' -> 'E_1 = 4.44 \cdot f \cdot N_1 \cdot \Phi_{max}'
         """

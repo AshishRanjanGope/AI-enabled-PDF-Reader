@@ -323,45 +323,45 @@ export const AIAssistantSidebar: React.FC = () => {
 
   return (
     <>
-      <aside className="w-84 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col h-[calc(100vh-3rem)] z-10 select-none transition-colors">
+      <aside className="w-[420px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col h-[calc(100vh-3rem)] z-10 select-none transition-colors">
         {/* Top Header & Tabs */}
-        <div className="border-b border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
-          <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar">
+        <div className="border-b border-slate-200 dark:border-slate-800 px-2.5 py-2 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
+          <div className="flex items-center space-x-0.5">
             <TabButton
               active={rightSidebarTab === 'chat'}
               onClick={() => setRightSidebarTab('chat')}
-              icon={<MessageSquare className="w-3.5 h-3.5" />}
+              icon={<MessageSquare className="w-3 h-3" />}
               label="Chat"
             />
             <TabButton
               active={rightSidebarTab === 'explain'}
               onClick={() => setRightSidebarTab('explain')}
-              icon={<Sparkles className="w-3.5 h-3.5" />}
+              icon={<Sparkles className="w-3 h-3" />}
               label="Explain"
             />
             <TabButton
               active={rightSidebarTab === 'summary'}
               onClick={() => setRightSidebarTab('summary')}
-              icon={<FileText className="w-3.5 h-3.5" />}
+              icon={<FileText className="w-3 h-3" />}
               label="Summary"
             />
             <TabButton
               active={rightSidebarTab === 'questions'}
               onClick={() => setRightSidebarTab('questions')}
-              icon={<HelpCircle className="w-3.5 h-3.5" />}
+              icon={<HelpCircle className="w-3 h-3" />}
               label="Questions"
             />
             <TabButton
               active={rightSidebarTab === 'notes'}
               onClick={() => setRightSidebarTab('notes')}
-              icon={<StickyNote className="w-3.5 h-3.5" />}
+              icon={<StickyNote className="w-3 h-3" />}
               label="Notes"
             />
           </div>
 
           <button
             onClick={toggleRightSidebar}
-            className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+            className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 ml-1"
             title="Close AI Assistant"
           >
             <X className="w-4 h-4" />
@@ -940,7 +940,7 @@ const TabButton: React.FC<TabButtonProps> = ({ active, onClick, icon, label }) =
   return (
     <button
       onClick={onClick}
-      className={`flex items-center space-x-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
+      className={`flex items-center space-x-1 px-1.5 py-1 rounded-md text-[11px] font-medium transition-colors shrink-0 ${
         active
           ? 'bg-blue-600 text-white shadow-xs'
           : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'

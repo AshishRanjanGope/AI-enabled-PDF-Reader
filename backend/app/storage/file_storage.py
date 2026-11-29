@@ -25,14 +25,32 @@ class FileStorageService:
             f.write(file_content)
 
         file_size = len(file_content)
-        relative_path = str(target_path.relative_to(self.root.parent))
-        return doc_id, str(target_path), file_size
+        relative_path = str(target_path.relative_to(self.root.parent)).replace("\\", "/")
+        return doc_id, str(target_path).replace("\\", "/"), file_size
 
     def get_file_path(self, storage_path: str) -> Path:
-        p = Path(storage_path)
-        if not p.is_absolute():
-            p = self.root.parent / p
-        return p
+        clean_path = storage_path.replace("\\", "/")
+        p = Path(clean_path)
+        if p.is_absolute() and p.exists():
+            return p
+
+        filename = p.name
+        candidates = [
+            self.uploads / filename,
+            self.root / clean_path,
+            self.root / "uploads" / filename,
+            self.root.parent / clean_path,
+            Path("storage") / "uploads" / filename,
+            Path("backend") / "storage" / "uploads" / filename,
+            Path(__file__).resolve().parents[2] / clean_path,
+            Path(__file__).resolve().parents[2] / "storage" / "uploads" / filename,
+            Path(__file__).resolve().parents[3] / "backend" / "storage" / "uploads" / filename,
+        ]
+        for candidate in candidates:
+            if candidate.exists():
+                return candidate
+
+        return self.uploads / filename if filename else p
 
     def delete_document_files(self, doc_id: str, storage_path: str):
         # Delete upload
