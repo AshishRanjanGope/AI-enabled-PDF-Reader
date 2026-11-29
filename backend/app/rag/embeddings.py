@@ -31,6 +31,11 @@ class EmbeddingsEngine:
         if not texts:
             return []
 
+        # If using Google Gemini via OpenAI proxy, use local deterministic 1536-dim embeddings
+        # since Google's OpenAI proxy doesn't host text-embedding-3-small
+        if "generativelanguage.googleapis.com" in (settings.OPENAI_BASE_URL or ""):
+            return [self._get_deterministic_embedding(t) for t in texts]
+
         if self.client:
             try:
                 # Truncate texts to 8192 chars to avoid model context limits
