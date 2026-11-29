@@ -4,6 +4,7 @@ import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
 import { api } from '../../services/api';
 import { Sparkles, FileText, Copy, Check, MessageSquare, Highlighter, StickyNote } from 'lucide-react';
+import type { Annotation } from '../../types';
 
 interface SelectionMenuPos {
   x: number;
@@ -14,6 +15,7 @@ interface SelectionMenuPos {
 export const PDFViewer: React.FC = () => {
   const {
     scale,
+    setScale,
     rotation,
     currentPage,
     searchQuery,
@@ -31,6 +33,19 @@ export const PDFViewer: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectionMenu, setSelectionMenu] = useState<SelectionMenuPos | null>(null);
   const [copied, setCopied] = useState(false);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [highlightToast, setHighlightToast] = useState(false);
+
+  // Fetch annotations when document changes
+  useEffect(() => {
+    if (!currentDocument) {
+      setAnnotations([]);
+      return;
+    }
+    api.getAnnotations(currentDocument.id)
+      .then(setAnnotations)
+      .catch((err) => console.error('Failed to load annotations:', err));
+  }, [currentDocument?.id]);
 
   // Load PDF Document when currentDocument changes
   useEffect(() => {
@@ -73,6 +88,55 @@ export const PDFViewer: React.FC = () => {
       loadingTask.destroy();
     };
   }, [currentDocument?.id]);
+
+  // Trackpad pinch-to-zoom (wheel with ctrlKey)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? -0.1 : 0.1;
+        const newScale = Math.min(3.0, Math.max(0.5, Math.round((scale + delta) * 10) / 10));
+        setScale(newScale);
+      }
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => container.removeEventListener('wheel', handleWheel);
+  }, [scale, setScale]);
+
+  // Touch screen pinch-to-zoom
+  const touchDistRef = useRef<number | null>(null);
+  const initialScaleRef = useRef<number>(scale);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      touchDistRef.current = d;
+      initialScaleRef.current = scale;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && touchDistRef.current !== null) {
+      const d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const factor = d / touchDistRef.current;
+      const newScale = Math.min(3.0, Math.max(0.5, Math.round(initialScaleRef.current * factor * 10) / 10));
+      setScale(newScale);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchDistRef.current = null;
+  };
 
   // Handle Text Selection for Floating Toolbar
   const handleMouseUp = useCallback(() => {
@@ -133,14 +197,19 @@ export const PDFViewer: React.FC = () => {
 
   const handleHighlight = async (color: string = '#fef08a') => {
     if (!currentDocument || !selectionMenu?.text) return;
+    const textToHighlight = selectionMenu.text;
     try {
-      await api.createAnnotation(currentDocument.id, {
+      const created = await api.createAnnotation(currentDocument.id, {
         page_number: currentPage,
         annotation_type: 'highlight',
         color,
-        selected_text: selectionMenu.text,
+        selected_text: textToHighlight,
       });
+      setAnnotations((prev) => [...prev, created]);
       setSelectionMenu(null);
+      window.getSelection()?.removeAllRanges();
+      setHighlightToast(true);
+      setTimeout(() => setHighlightToast(false), 2000);
     } catch (err: any) {
       alert(`Highlight error: ${err.message}`);
     }
@@ -192,8 +261,19 @@ export const PDFViewer: React.FC = () => {
     <div
       ref={containerRef}
       onMouseUp={handleMouseUp}
-      className="relative flex-1 h-[calc(100vh-3rem)] overflow-y-auto bg-slate-200/80 dark:bg-slate-950/90 flex flex-col items-center py-6 px-4 select-text"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      className="relative flex-1 h-[calc(100vh-3rem)] overflow-y-auto bg-slate-200/80 dark:bg-slate-950/90 flex flex-col items-center py-6 px-4 select-text touch-none"
     >
+      {/* Toast Notification */}
+      {highlightToast && (
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-3.5 py-1.5 rounded-full text-xs font-medium shadow-xl flex items-center space-x-2 border border-slate-700/80 backdrop-blur animate-in fade-in slide-in-from-top-2 duration-150">
+          <Check className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Text Highlighted</span>
+        </div>
+      )}
+
       {/* Floating Selection Toolbar */}
       {selectionMenu && (
         <div
@@ -265,12 +345,13 @@ export const PDFViewer: React.FC = () => {
         <div className="flex flex-col items-center space-y-6">
           {Array.from({ length: pdfDoc.numPages }, (_, i) => i + 1).map((pNum) => (
             <PDFPageRenderer
-              key={`${currentDocument.id}-${pNum}-${scale}-${rotation}`}
+              key={`${currentDocument.id}-${pNum}-${scale}-${rotation}-${annotations.length}`}
               pdfDoc={pdfDoc}
               pageNumber={pNum}
               scale={scale}
               rotation={rotation}
               searchQuery={searchOpen ? searchQuery : ''}
+              pageAnnotations={annotations.filter((a) => a.page_number === pNum && a.annotation_type === 'highlight')}
             />
           ))}
         </div>
@@ -285,6 +366,7 @@ interface PageProps {
   scale: number;
   rotation: number;
   searchQuery: string;
+  pageAnnotations: Annotation[];
 }
 
 const PDFPageRenderer: React.FC<PageProps> = ({
@@ -293,6 +375,7 @@ const PDFPageRenderer: React.FC<PageProps> = ({
   scale,
   rotation,
   searchQuery,
+  pageAnnotations,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
@@ -355,9 +438,24 @@ const PDFPageRenderer: React.FC<PageProps> = ({
             span.style.color = 'transparent';
             span.style.cursor = 'text';
 
+            // Check if this text matches any saved highlights
+            const itemLower = item.str.toLowerCase().trim();
+            const highlight = pageAnnotations.find((ann) => {
+              const annLower = (ann.selected_text || '').toLowerCase().trim();
+              return annLower && itemLower && (annLower.includes(itemLower) || itemLower.includes(annLower));
+            });
+
+            if (highlight) {
+              span.style.backgroundColor = highlight.color || 'rgba(254, 240, 138, 0.85)';
+              span.style.borderRadius = '2px';
+              span.style.boxShadow = '0 0 0 1px rgba(234, 179, 8, 0.5)';
+              span.style.color = '#0f172a';
+            }
+
             if (searchQuery && item.str.toLowerCase().includes(searchQuery.toLowerCase())) {
               span.style.backgroundColor = 'rgba(255, 235, 59, 0.45)';
               span.style.borderRadius = '2px';
+              span.style.color = '#0f172a';
             }
 
             textLayerDiv.appendChild(span);
@@ -376,7 +474,7 @@ const PDFPageRenderer: React.FC<PageProps> = ({
         renderTask.cancel();
       }
     };
-  }, [pdfDoc, pageNumber, scale, rotation]);
+  }, [pdfDoc, pageNumber, scale, rotation, pageAnnotations, searchQuery]);
 
   return (
     <div

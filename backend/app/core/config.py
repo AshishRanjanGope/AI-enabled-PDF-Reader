@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="allow")
 
     @property
+    def active_vision_model(self) -> str:
+        if self.OPENAI_VISION_MODEL and self.OPENAI_VISION_MODEL != "gpt-4o":
+            return self.OPENAI_VISION_MODEL
+        if "generativelanguage.googleapis.com" in (self.OPENAI_BASE_URL or ""):
+            return self.OPENAI_CHAT_MODEL or "gemini-flash-lite-latest"
+        return self.OPENAI_VISION_MODEL or "gpt-4o"
+
+    @property
     def storage_path(self) -> Path:
         path = Path(self.LOCAL_STORAGE_DIR)
         path.mkdir(parents=True, exist_ok=True)

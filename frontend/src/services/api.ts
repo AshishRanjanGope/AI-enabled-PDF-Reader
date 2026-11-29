@@ -132,6 +132,19 @@ export const api = {
     return res.json();
   },
 
+  async runDocumentOCR(documentId: string, provider?: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/ocr-all`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: provider || null }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Full Document OCR failed');
+    }
+    return res.json();
+  },
+
   async correctPageText(documentId: string, pageNumber: number, correctedText: string): Promise<PageDetailData> {
     const res = await fetch(`${API_BASE}/documents/${documentId}/pages/${pageNumber}/correct`, {
       method: 'PATCH',

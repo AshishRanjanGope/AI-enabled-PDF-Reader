@@ -178,3 +178,64 @@ async def correct_page_text(
         processing_status=page.processing_status,
         equations=[]
     )
+
+@router.post("/{document_id}/ocr-all")
+async def ocr_entire_document(
+    document_id: str,
+    payload: Optional[PageOCRRequest] = None,
+    db: AsyncSession = Depends(get_db)
+):
+    doc_stmt = select(Document).where(Document.id == document_id)
+    doc_res = await db.execute(doc_stmt)
+    document = doc_res.scalar_one_or_none()
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    file_path = storage_service.get_file_path(document.storage_path)
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="PDF file not found")
+
+    pages_stmt = select(DocumentPage).where(DocumentPage.document_id == document_id).order_by(DocumentPage.page_number)
+    pages_res = await db.execute(pages_stmt)
+    pages = pages_res.scalars().all()
+
+    provider_name = payload.provider if payload else None
+    results = []
+
+    for page in pages:
+        image_path = page_renderer.render_page_image(str(file_path), page.page_number, dpi=180)
+        ocr_result = await ocr_engine.run_ocr_on_image(image_path, provider_name)
+
+        page.extracted_text = ocr_result.text
+        page.extraction_method = f"ocr_{ocr_result.provider}"
+        page.ocr_confidence = ocr_result.confidence
+        page.original_page_image_path = image_path
+        page.processing_status = "completed"
+
+        results.append({
+            "page_number": page.page_number,
+            "provider": ocr_result.provider,
+            "text": ocr_result.text,
+            "confidence": ocr_result.confidence
+        })
+
+    document.ocr_status = "completed"
+    await db.commit()
+
+    # Automatically chunk & re-index vector store so AI can answer questions immediately
+    from app.rag.chunker import chunker
+    from app.rag.vector_store import vector_store
+    from app.models.document import DocumentChunk
+    from sqlalchemy import delete
+
+    pages_data = [{"page_number": p.page_number, "text": p.extracted_text or ""} for p in pages]
+    chunks = chunker.chunk_document(pages_data)
+    if chunks:
+        await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
+        await vector_store.index_chunks(db, document_id, chunks)
+
+    return {
+        "document_id": document_id,
+        "pages_processed": len(results),
+        "results": results
+    }

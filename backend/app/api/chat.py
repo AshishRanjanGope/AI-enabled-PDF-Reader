@@ -29,6 +29,34 @@ async def ensure_document_indexed(document_id: str, db: AsyncSession) -> int:
     pages_res = await db.execute(pages_stmt)
     pages = pages_res.scalars().all()
 
+    # If document has empty or minimal digital text (scanned or handwritten notes),
+    # automatically transcribe via OCR so AI can understand and answer questions!
+    total_chars = sum(len((p.extracted_text or "").strip()) for p in pages)
+    if total_chars < 30 and pages:
+        from app.storage.file_storage import storage_service
+        from app.document_processing.page_renderer import page_renderer
+        from app.document_processing.ocr_engine import ocr_engine
+
+        doc_stmt = select(Document).where(Document.id == document_id)
+        doc_res = await db.execute(doc_stmt)
+        doc = doc_res.scalar_one_or_none()
+        if doc:
+            file_path = storage_service.get_file_path(doc.storage_path)
+            for page in pages:
+                if file_path.exists():
+                    try:
+                        img_path = page_renderer.render_page_image(str(file_path), page.page_number, dpi=180)
+                        ocr_res = await ocr_engine.run_ocr_on_image(img_path)
+                        page.extracted_text = ocr_res.text
+                        page.extraction_method = f"ocr_{ocr_res.provider}"
+                        page.ocr_confidence = ocr_res.confidence
+                        page.original_page_image_path = img_path
+                        page.processing_status = "completed"
+                    except Exception as e:
+                        logger.warning(f"Auto-OCR on page {page.page_number} failed: {e}")
+            doc.ocr_status = "completed"
+            await db.commit()
+
     pages_data = [{"page_number": p.page_number, "text": p.extracted_text or ""} for p in pages]
     chunks = chunker.chunk_document(pages_data)
 

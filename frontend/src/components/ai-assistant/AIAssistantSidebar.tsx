@@ -224,6 +224,23 @@ export const AIAssistantSidebar: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const [docOcrRunning, setDocOcrRunning] = useState(false);
+
+  const handleTriggerDocOCR = async () => {
+    if (!currentDocument) return;
+    setDocOcrRunning(true);
+    try {
+      await api.runDocumentOCR(currentDocument.id);
+      const updated = await api.getPageDetail(currentDocument.id, currentPage);
+      setPageDetail(updated);
+      alert('Handwritten notes transcribed! AI is now ready to answer your questions.');
+    } catch (err: any) {
+      alert(`OCR Error: ${err.message}`);
+    } finally {
+      setDocOcrRunning(false);
+    }
+  };
+
   const handleTriggerPageOCR = async () => {
     if (!currentDocument) return;
     setOcrRunning(true);
@@ -388,13 +405,23 @@ export const AIAssistantSidebar: React.FC = () => {
 
             <div className="flex items-center space-x-1">
               <button
+                onClick={handleTriggerDocOCR}
+                disabled={docOcrRunning || ocrRunning}
+                className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 hover:bg-purple-100 text-[10px] font-medium transition-colors disabled:opacity-40"
+                title="Transcribe all pages in this document with AI Vision OCR"
+              >
+                <ScanText className={`w-3 h-3 ${docOcrRunning ? 'animate-spin' : ''}`} />
+                <span>{docOcrRunning ? 'Transcribing...' : 'OCR All'}</span>
+              </button>
+
+              <button
                 onClick={handleTriggerPageOCR}
-                disabled={ocrRunning}
+                disabled={ocrRunning || docOcrRunning}
                 className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 text-[10px] font-medium transition-colors disabled:opacity-40"
                 title="Run OCR on active page"
               >
                 <ScanText className={`w-3 h-3 ${ocrRunning ? 'animate-spin' : ''}`} />
-                <span>{ocrRunning ? 'Scanning...' : 'OCR'}</span>
+                <span>{ocrRunning ? 'Scanning...' : 'OCR Page'}</span>
               </button>
 
               <button
@@ -413,6 +440,24 @@ export const AIAssistantSidebar: React.FC = () => {
           {/* TAB: CHAT */}
           {rightSidebarTab === 'chat' && (
             <div className="flex flex-col h-full justify-between">
+              {currentDocument && (!pageDetail?.extracted_text || pageDetail.extracted_text.length < 30) && (
+                <div className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed flex flex-col space-y-1.5">
+                  <div className="font-semibold flex items-center space-x-1">
+                    <span>📝 Handwritten / Scanned Notes Detected</span>
+                  </div>
+                  <p className="text-[10.5px] text-amber-700 dark:text-amber-400">
+                    This document has no selectable digital text. Click below to transcribe handwritten notes with AI Vision so AI can answer questions!
+                  </p>
+                  <button
+                    onClick={handleTriggerDocOCR}
+                    disabled={docOcrRunning}
+                    className="self-start px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-medium text-[10px] transition-colors flex items-center space-x-1 disabled:opacity-50"
+                  >
+                    <ScanText className={`w-3 h-3 ${docOcrRunning ? 'animate-spin' : ''}`} />
+                    <span>{docOcrRunning ? 'Transcribing Document with AI...' : 'Transcribe Handwritten Notes with AI'}</span>
+                  </button>
+                </div>
+              )}
               <div className="flex-1 overflow-y-auto space-y-3 pr-1">
                 {messages.map((msg) => (
                   <div

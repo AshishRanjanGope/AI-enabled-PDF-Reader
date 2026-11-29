@@ -86,7 +86,7 @@ class MathpixProvider(BaseOCRProvider):
 class VisionOCRProvider(BaseOCRProvider):
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         self.api_key = api_key or settings.OPENAI_API_KEY
-        self.model = model or settings.OPENAI_VISION_MODEL
+        self.model = model or settings.active_vision_model
 
     def is_configured(self) -> bool:
         return bool(self.api_key)
