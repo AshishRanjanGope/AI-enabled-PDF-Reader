@@ -28,7 +28,11 @@ class RAGEngine:
 
     def __init__(self):
         self.api_key = settings.OPENAI_API_KEY
-        self.client = AsyncOpenAI(api_key=self.api_key) if self.api_key else None
+        self.client = (
+            AsyncOpenAI(api_key=self.api_key, base_url=settings.OPENAI_BASE_URL)
+            if self.api_key
+            else None
+        )
         self.model = settings.OPENAI_CHAT_MODEL
 
     def build_context(self, search_results: List[SearchResult]) -> str:
@@ -117,6 +121,27 @@ class RAGEngine:
                 return RAGResponse(answer=raw_answer, citations=citations, grounded=True)
             except Exception as e:
                 logger.warning(f"OpenAI RAG generation failed: {e}. Falling back to domain-aware synthesis.")
+                fallback_res = self._synthesize_fallback(query, search_results)
+                error_str = str(e)
+                if "429" in error_str or "credits" in error_str.lower():
+                    notice = (
+                        "> ⚠️ **Live OpenAI Account Alert (429 - Insufficient Credits):**\n"
+                        "> The backend connected to your live OpenAI account, but OpenAI returned:\n"
+                        f"> *\"{error_str[:150]}...\"*\n>\n"
+                        "> **How to resolve:**\n"
+                        "> 1. Add credits to your OpenAI account at [platform.openai.com/billing](https://platform.openai.com/settings/organization/billing), OR\n"
+                        "> 2. Switch to free Google Gemini or Groq in `.env` by setting `OPENAI_BASE_URL`.\n\n"
+                        "---\n\n"
+                    )
+                    fallback_res.answer = notice + fallback_res.answer
+                elif "401" in error_str or "auth" in error_str.lower() or "invalid api key" in error_str.lower():
+                    notice = (
+                        "> ⚠️ **Live OpenAI Authentication Error (401 - Invalid API Key):**\n"
+                        "> The `OPENAI_API_KEY` provided in `.env` was rejected by OpenAI. Please check your key.\n\n"
+                        "---\n\n"
+                    )
+                    fallback_res.answer = notice + fallback_res.answer
+                return fallback_res
 
         # Offline / Fallback answer synthesis
         return self._synthesize_fallback(query, search_results)

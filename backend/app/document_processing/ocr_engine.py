@@ -99,7 +99,7 @@ class VisionOCRProvider(BaseOCRProvider):
             base64_image = base64.b64encode(f.read()).decode("utf-8")
 
         from openai import AsyncOpenAI
-        client = AsyncOpenAI(api_key=self.api_key)
+        client = AsyncOpenAI(api_key=self.api_key, base_url=settings.OPENAI_BASE_URL)
 
         prompt = (
             "You are an expert document OCR engine specialized in handwritten notes, printed text, "
@@ -108,39 +108,45 @@ class VisionOCRProvider(BaseOCRProvider):
             "Preserve question numbering, headings, and tables. Return only the transcribed text."
         )
 
-        response = await client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:image/png;base64,{base64_image}"}
-                        }
-                    ]
-                }
-            ],
-            max_tokens=2500,
-            temperature=0.1
-        )
+        try:
+            response = await client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {
+                                "type": "image_url",
+                                "image_url": {"url": f"data:image/png;base64,{base64_image}"}
+                            }
+                        ]
+                    }
+                ],
+                max_tokens=2500,
+                temperature=0.1
+            )
 
-        content = response.choices[0].message.content or ""
-        
-        # Extract latex formulas enclosed in $ or $$
-        import re
-        equations = re.findall(r"\$\$(.*?)\$\$|\$(.*?)\$", content, re.DOTALL)
-        flat_equations = [eq[0] or eq[1] for eq in equations if (eq[0] or eq[1])]
+            content = response.choices[0].message.content or ""
+            
+            # Extract latex formulas enclosed in $ or $$
+            import re
+            equations = re.findall(r"\$\$(.*?)\$\$|\$(.*?)\$", content, re.DOTALL)
+            flat_equations = [eq[0] or eq[1] for eq in equations if (eq[0] or eq[1])]
 
-        return OCRResult(
-            provider="openai_vision",
-            text=content,
-            latex_equations=flat_equations,
-            confidence=0.92,
-            is_uncertain=False,
-            raw_data={"model": self.model}
-        )
+            return OCRResult(
+                provider="openai_vision",
+                text=content,
+                latex_equations=flat_equations,
+                confidence=0.92,
+                is_uncertain=False,
+                raw_data={"model": self.model}
+            )
+        except Exception as e:
+            logger.warning(f"OpenAI Vision OCR failed: {e}. Falling back to mock OCR provider.")
+            fallback = await MockFallbackOCRProvider().process_image(image_path)
+            fallback.warning_message = f"Live OpenAI Vision failed ({str(e)[:100]}). Falling back to local OCR."
+            return fallback
 
 class MockFallbackOCRProvider(BaseOCRProvider):
     """
@@ -178,7 +184,9 @@ class OCREngine:
     def get_provider(self, preferred: Optional[str] = None) -> BaseOCRProvider:
         choice = (preferred or settings.OCR_PROVIDER).lower()
 
-        if choice == "mathpix" and self.mathpix.is_configured():
+        if choice in ["mock", "fallback", "local"]:
+            return self.mock
+        elif choice == "mathpix" and self.mathpix.is_configured():
             return self.mathpix
         elif (choice == "vision" or choice == "openai") and self.vision.is_configured():
             return self.vision

@@ -43,7 +43,11 @@ class QuestionSolver:
 
     def __init__(self):
         self.api_key = settings.OPENAI_API_KEY
-        self.client = AsyncOpenAI(api_key=self.api_key) if self.api_key else None
+        self.client = (
+            AsyncOpenAI(api_key=self.api_key, base_url=settings.OPENAI_BASE_URL)
+            if self.api_key
+            else None
+        )
         self.model = settings.OPENAI_CHAT_MODEL
 
     async def solve_question(
