@@ -11,6 +11,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  render-smoke:
+    name: Render image and PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: smartpdf_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d smartpdf_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the root Dockerfile
+        run: docker build -t smartpdf-ci .
+      - name: Exercise the website and demo with an ephemeral Postgres database
+        run: |
+          docker run --rm -i --network host \
+            -e DATABASE_URL=postgresql://postgres:ci-only@127.0.0.1:5432/smartpdf_ci \
+            -e RENDER_EXTERNAL_URL=https://smartpdf-ci.onrender.com \
+            -e ENVIRONMENT=production -e DEBUG=false -e LOCAL_STORAGE_DIR=/data/storage \
+            smartpdf-ci python - < scripts/render_smoke.py
+
   test-backend:
     name: Backend API Endpoint & Unit Tests
     runs-on: ubuntu-latest

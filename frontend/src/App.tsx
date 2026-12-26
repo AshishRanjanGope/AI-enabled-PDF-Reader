@@ -8,7 +8,7 @@ import { useReaderStore } from './stores/useReaderStore';
 import { Minimize2, Search, X } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const { fetchDocuments } = useDocumentStore();
+  const { fetchDocuments, currentDocument } = useDocumentStore();
   const { searchOpen, searchQuery, setSearchQuery, setSearchOpen } = useReaderStore();
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export const App: React.FC = () => {
         </main>
 
         {/* Right AI Assistant Sidebar (Chat, Explain, Summary, Notes) */}
-        <AIAssistantSidebar />
+        <AIAssistantSidebar key={currentDocument?.id} />
       </div>
     </div>
   );

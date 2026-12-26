@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List, Any
 from datetime import datetime
 
@@ -42,10 +42,11 @@ class ChatCitation(BaseModel):
     section_title: Optional[str] = None
 
 class ChatRequest(BaseModel):
-    message: str
-    conversation_history: Optional[List[dict]] = None
+    message: str = Field(min_length=1, pattern=r"\S")
+    conversation_id: Optional[str] = None
 
 class ChatResponse(BaseModel):
+    conversation_id: str
     answer: str
     citations: List[ChatCitation] = []
     grounded: bool = True

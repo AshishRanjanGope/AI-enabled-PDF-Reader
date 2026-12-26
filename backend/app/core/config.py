@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     HOST: str = "127.0.0.1"
     PORT: int = 8000
+    WEB_DIST_DIR: Optional[Path] = None
+    RENDER_EXTERNAL_URL: Optional[str] = None
     
     # CORS
     CORS_ORIGINS: List[str] = [

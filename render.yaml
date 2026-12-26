@@ -1,0 +1,27 @@
+projects:
+  - name: SmartPDF
+    environments:
+      - name: Production
+        services:
+          - type: web
+            name: smartpdf-reader
+            runtime: docker
+            region: singapore
+            plan: starter
+            dockerfilePath: ./Dockerfile
+            dockerContext: .
+            healthCheckPath: /api/health
+            autoDeployTrigger: checksPass
+            disk:
+              name: smartpdf-files
+              mountPath: /data
+              sizeGB: 1
+            envVars:
+              - key: DATABASE_URL
+                sync: false
+              - key: ENVIRONMENT
+                value: production
+              - key: DEBUG
+                value: "false"
+              - key: LOCAL_STORAGE_DIR
+                value: /data/storage

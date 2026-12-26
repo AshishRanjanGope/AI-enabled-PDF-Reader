@@ -7,8 +7,11 @@ logger = logging.getLogger(__name__)
 
 # Normalize database URL if needed
 db_url = settings.DATABASE_URL
+if settings.RENDER_EXTERNAL_URL and not db_url.startswith(("postgresql://", "postgresql+psycopg://")):
+    raise RuntimeError("Set DATABASE_URL to the Neon PostgreSQL connection string on Render.")
 if db_url.startswith("postgresql://"):
-    db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    # Psycopg accepts Neon's standard libpq TLS and channel binding parameters.
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 elif db_url.startswith("sqlite:///"):
     db_url = db_url.replace("sqlite:///", "sqlite+aiosqlite:///", 1)
 
@@ -16,6 +19,7 @@ engine = create_async_engine(
     db_url,
     echo=False,
     hide_parameters=True,
+    pool_pre_ping=True,
     future=True,
     connect_args={"check_same_thread": False} if "sqlite" in db_url else {}
 )

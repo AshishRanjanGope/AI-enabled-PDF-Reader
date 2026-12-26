@@ -22,7 +22,8 @@ import { api } from '../../services/api';
 import { KaTeXMath } from '../common/KaTeXMath';
 import { MathMarkdownRenderer } from '../common/MathMarkdownRenderer';
 import { TextCorrectionModal } from '../pdf-reader/TextCorrectionModal';
-import type { ChatMessage, PageDetailData, Annotation } from '../../types';
+import { useDocumentChat } from './useDocumentChat';
+import type { PageDetailData, Annotation } from '../../types';
 
 export const AIAssistantSidebar: React.FC = () => {
   const {
@@ -37,18 +38,10 @@ export const AIAssistantSidebar: React.FC = () => {
 
   const { currentDocument } = useDocumentStore();
 
-  // Chat tab state
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content:
-        'Hello! I am your AI Study Assistant. You can ask me questions about this document or select equations and concepts for a simple explanation.',
-      created_at: new Date().toISOString(),
-    },
-  ]);
-  const [chatInput, setChatInput] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
+  const {
+    chats, activeId, selectChat, clearChat, composer, transcript, error: chatError,
+    messages, chatInput, setChatInput, handleSendMessage, chatLoading, disabled: chatDisabled,
+  } = useDocumentChat(currentDocument?.id);
 
   // Explain tab state
   const [explainStyle, setExplainStyle] = useState<'simple' | 'detailed' | 'example' | 'formula'>('simple');
@@ -119,58 +112,6 @@ export const AIAssistantSidebar: React.FC = () => {
       <Sparkles size={18} /><span>AI Assistant</span>
     </button>
   );
-
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim() || chatLoading) return;
-
-    const userMsg: ChatMessage = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: chatInput.trim(),
-      created_at: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setChatInput('');
-    setChatLoading(true);
-
-    try {
-      if (currentDocument) {
-        const history = messages
-          .filter((m) => m.id !== 'welcome')
-          .map((m) => ({ role: m.role, content: m.content }));
-
-        const res = await api.sendChatMessage(currentDocument.id, userMsg.content, history);
-        const assistantMsg: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: res.answer,
-          citations: res.citations,
-          created_at: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-      } else {
-        const assistantMsg: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: 'Please upload or select a document first so I can ground answers in its text.',
-          created_at: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-      }
-    } catch (err: any) {
-      const errorMsg: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: `Sorry, an error occurred while searching the document: ${err.message}`,
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, errorMsg]);
-    } finally {
-      setChatLoading(false);
-    }
-  };
 
   const handleGenerateExplanation = async () => {
     if (!selectedText) return;
@@ -376,7 +317,23 @@ export const AIAssistantSidebar: React.FC = () => {
         <div className="assistant-content flex-1 overflow-y-auto p-3 text-slate-800 dark:text-slate-200">
           {/* TAB: CHAT */}
           {rightSidebarTab === 'chat' && (
-            <div className="flex flex-col h-full justify-between">
+            <div className="flex flex-col h-full">
+              <div className="chat-controls">
+                <button disabled={chatDisabled} onClick={() => selectChat('')} title="Start a new chat">
+                  <Plus size={14} /> New chat
+                </button>
+                <button disabled={chatDisabled || !activeId} onClick={clearChat} title="Delete this conversation">
+                  <Trash2 size={13} /> Clear chat
+                </button>
+              </div>
+              {chats.length > 0 && (
+                <select className="chat-history" aria-label="Chat history" value={activeId}
+                  disabled={chatDisabled} onChange={event => selectChat(event.target.value)}>
+                  <option value="">New chat</option>
+                  {chats.map(chat => <option key={chat.id} value={chat.id}>{chat.title}</option>)}
+                </select>
+              )}
+              {chatError && <p role="alert" className="text-xs text-warm-600 mb-2">{chatError}</p>}
               {currentDocument && (!pageDetail?.extracted_text || pageDetail.extracted_text.length < 30) && (
                 <div className="mb-3 p-2.5 rounded-lg bg-gold-50 dark:bg-gold-950/40 border border-gold-200 dark:border-gold-800/60 text-gold-800 dark:text-gold-300 text-[11px] leading-relaxed flex flex-col space-y-1.5">
                   <div className="font-semibold flex items-center space-x-1">
@@ -394,7 +351,10 @@ export const AIAssistantSidebar: React.FC = () => {
                   </button>
                 </div>
               )}
-              <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              <div ref={transcript} className="flex-1 overflow-y-auto space-y-3 pr-1">
+                {!messages.length && <p className="text-xs text-slate-500 p-2">
+                  {!currentDocument ? 'Open a PDF to start chatting.' : chatDisabled ? 'Loading chats...' : 'Ask a question about this PDF.'}
+                </p>}
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -448,6 +408,9 @@ export const AIAssistantSidebar: React.FC = () => {
                 <div className="relative flex items-center">
                   <input
                     type="text"
+                    ref={composer}
+                    disabled={!currentDocument}
+                    readOnly={chatLoading}
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     aria-label="Ask a question about this PDF"
@@ -457,7 +420,7 @@ export const AIAssistantSidebar: React.FC = () => {
                   <button
                     aria-label="Send message"
                     type="submit"
-                    disabled={!chatInput.trim() || chatLoading}
+                    disabled={!chatInput.trim() || chatDisabled}
                     className="absolute right-1.5 p-1 text-brand-600 disabled:opacity-40 hover:bg-brand-50 dark:hover:bg-brand-900/40 rounded transition-colors"
                   >
                     <Send className="w-3.5 h-3.5" />

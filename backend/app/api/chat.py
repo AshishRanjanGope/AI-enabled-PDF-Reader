@@ -3,10 +3,15 @@ from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.orm import selectinload
+
+from app.api.auth import current_account
+from app.models.account import Account
+from app.models.chat import Conversation, Message
 
 from app.database.session import get_db
 from app.models.document import Document, DocumentPage, DocumentChunk
-from app.schemas.chat import ChatRequest, ChatResponse, ChatCitation
+from app.schemas.chat import ChatRequest, ChatResponse, ChatCitation, ConversationResponse
 from app.rag.chunker import chunker
 from app.rag.vector_store import vector_store
 from app.rag.rag_engine import rag_engine
@@ -98,10 +103,36 @@ async def get_index_status(document_id: str, db: AsyncSession = Depends(get_db))
         "chunk_count": chunk_count
     }
 
+def conversations_for(document_id: str, user_id: str):
+    return select(Conversation).where(
+        Conversation.document_id == document_id, Conversation.user_id == user_id
+    )
+
+
+@router.get("/api/documents/{document_id}/conversations", response_model=List[ConversationResponse])
+async def list_conversations(document_id: str, account: Account = Depends(current_account),
+                             db: AsyncSession = Depends(get_db)):
+    stmt = conversations_for(document_id, account.id).options(
+        selectinload(Conversation.messages)
+    ).order_by(Conversation.created_at.desc())
+    return (await db.scalars(stmt)).all()
+
+
+@router.delete("/api/documents/{document_id}/conversations/{conversation_id}", status_code=204)
+async def clear_conversation(document_id: str, conversation_id: str,
+                             account: Account = Depends(current_account), db: AsyncSession = Depends(get_db)):
+    chat = await db.scalar(conversations_for(document_id, account.id).where(Conversation.id == conversation_id))
+    if not chat:
+        raise HTTPException(404, "Chat not found")
+    await db.delete(chat)
+    await db.commit()
+
+
 @router.post("/api/documents/{document_id}/chat", response_model=ChatResponse)
 async def chat_with_document(
     document_id: str,
     payload: ChatRequest,
+    account: Account = Depends(current_account),
     db: AsyncSession = Depends(get_db)
 ):
     doc_stmt = select(Document).where(Document.id == document_id)
@@ -109,6 +140,19 @@ async def chat_with_document(
     doc = doc_res.scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
+
+    chat = None
+    history = []
+    if payload.conversation_id is not None:
+        chat = await db.scalar(conversations_for(document_id, account.id).where(
+            Conversation.id == payload.conversation_id
+        ))
+        if not chat:
+            raise HTTPException(404, "Chat not found")
+        recent = await db.scalars(select(Message).where(
+            Message.conversation_id == chat.id
+        ).order_by(Message.created_at.desc()).limit(4))
+        history = [{"role": row.role, "content": row.content} for row in reversed(recent.all())]
 
     # Ensure document is indexed
     await ensure_document_indexed(document_id, db)
@@ -120,7 +164,7 @@ async def chat_with_document(
     rag_res = await rag_engine.generate_answer(
         query=payload.message,
         search_results=search_results,
-        conversation_history=payload.conversation_history
+        conversation_history=history
     )
 
     citations_list = [
@@ -133,7 +177,20 @@ async def chat_with_document(
         for c in rag_res.citations
     ]
 
+    # Create the thread on the first completed turn so blank chats never accumulate.
+    if chat is None:
+        chat = Conversation(document_id=document_id, user_id=account.id,
+                            title=" ".join(payload.message.split())[:72])
+        db.add(chat)
+        await db.flush()
+    db.add(Message(conversation_id=chat.id, role="user", content=payload.message))
+    await db.flush()
+    db.add(Message(conversation_id=chat.id, role="assistant", content=rag_res.answer,
+                   citations=[citation.model_dump() for citation in citations_list]))
+    await db.commit()
+
     return ChatResponse(
+        conversation_id=chat.id,
         answer=rag_res.answer,
         citations=citations_list,
         grounded=rag_res.grounded

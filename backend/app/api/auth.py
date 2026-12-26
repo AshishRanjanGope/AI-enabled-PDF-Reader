@@ -104,6 +104,9 @@ async def start_session(account, request, response, db):
     db.add(LoginSession(digest=hashlib.sha256(token.encode()).hexdigest(),
                         account_id=account.id, expires=now + lifetime))
     await db.commit()
+    changed = getattr(request.app.state, "sessions_changed", None)
+    if changed is not None:
+        changed.set()
     response.set_cookie(COOKIE, token, max_age=lifetime, httponly=True, samesite="strict",
                         secure=settings.ENVIRONMENT != "development" or request.url.scheme == "https")
     return profile(account)

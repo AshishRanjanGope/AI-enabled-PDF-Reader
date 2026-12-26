@@ -1,6 +1,6 @@
 import { privateFetch as fetch, accountId } from './session';
 import { notifyAnnotationsChanged } from '../utils/pdfAnnotations';
-import type { DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData, DetectedQuestion } from '../types';
+import type { Conversation, Citation, DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData, DetectedQuestion } from '../types';
 
 const API_BASE = '/api';
 
@@ -226,17 +226,28 @@ export const api = {
   },
 
   // RAG Chat
+  async getConversations(documentId: string): Promise<Conversation[]> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/conversations`);
+    if (!res.ok) throw new Error('Failed to load chat history');
+    return res.json();
+  },
+
+  async clearConversation(documentId: string, id: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/documents/${documentId}/conversations/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to clear chat');
+  },
+
   async sendChatMessage(
     documentId: string,
     message: string,
-    history?: { role: string; content: string }[]
-  ): Promise<{ answer: string; citations: any[]; grounded: boolean }> {
+    conversationId?: string
+  ): Promise<{ conversation_id: string; answer: string; citations: Citation[]; grounded: boolean }> {
     const res = await fetch(`${API_BASE}/documents/${documentId}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message,
-        conversation_history: history || [],
+        conversation_id: conversationId,
       }),
     });
     if (!res.ok) {

@@ -298,3 +298,11 @@ button.bg-action:not(:disabled):hover { transform: translateY(-1px); box-shadow:
 .file-open[draggable=true]:active { cursor: grabbing; }
 .file-browser [data-drop=true] { background: #a541dc26; outline: 2px solid #a350da; outline-offset: -2px; }
 .file-browser [data-drop=true] .folder-icon { transform: scale(1.1); }
+
+.chat-controls { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.chat-controls button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 9px; font-size: 12px; font-weight: 550; color: var(--muted); border-radius: 7px; }
+.chat-controls button:first-child { background: #7215aa; color: white; }
+.chat-controls button:first-child:hover { background: #58128a; }
+.chat-controls button:last-child:hover:not(:disabled) { background: #f16b4818; color: #dd542f; }
+.chat-controls button:disabled { opacity: .5; }
+.chat-history { width: 100%; flex: none; font-size: 12px; padding: 4px 8px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; text-overflow: ellipsis; margin-bottom: 12px; }

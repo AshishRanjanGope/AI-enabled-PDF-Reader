@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import AsyncSessionLocal
@@ -75,10 +75,19 @@ async def purge_expired():
         await db.commit()
 
 
-async def cleanup_loop():
+async def cleanup_loop(sessions_changed: asyncio.Event):
+    # One Render worker. Sleep until the next expiry instead of keeping Neon awake.
     while True:
+        sessions_changed.clear()
         try:
             await purge_expired()
+            async with AsyncSessionLocal() as db:
+                next_expiry = await db.scalar(select(func.min(LoginSession.expires)))
+            timeout = max(1, next_expiry - time.time()) if next_expiry is not None else None
+            try:
+                await asyncio.wait_for(sessions_changed.wait(), timeout=timeout)
+            except asyncio.TimeoutError:
+                pass
         except Exception:
             logger.exception("Failed to clean up expired sessions, retrying in one minute")
-        await asyncio.sleep(60)
+            await asyncio.sleep(60)
