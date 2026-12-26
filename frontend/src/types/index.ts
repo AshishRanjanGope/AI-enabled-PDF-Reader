@@ -32,7 +32,7 @@ export interface Annotation {
   document_id: string;
   user_id?: string;
   page_number: number;
-  annotation_type: 'highlight' | 'underline' | 'note';
+  annotation_type: 'highlight' | 'underline' | 'note' | 'ink';
   color: string;
   selected_text?: string;
   bounding_box?: any;

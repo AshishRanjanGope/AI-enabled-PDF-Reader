@@ -39,3 +39,6 @@ backend/storage/
 .pytest_cache/
 .coverage
 htmlcov/
+
+problem.md
+progress_tracker.md

@@ -3,12 +3,10 @@ import {
   MessageSquare,
   Sparkles,
   FileText,
-  HelpCircle,
   StickyNote,
-  X,
+  PanelRightClose,
   Send,
   BookOpen,
-  ScanText,
   Edit3,
   Calculator,
   Copy,
@@ -19,13 +17,12 @@ import {
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
+import { ANNOTATIONS_CHANGED } from '../../utils/pdfAnnotations';
 import { api } from '../../services/api';
 import { KaTeXMath } from '../common/KaTeXMath';
 import { MathMarkdownRenderer } from '../common/MathMarkdownRenderer';
 import { TextCorrectionModal } from '../pdf-reader/TextCorrectionModal';
-import { QuestionEditModal } from '../question-solver/QuestionEditModal';
-import { SolutionCard } from '../question-solver/SolutionCard';
-import type { ChatMessage, PageDetailData, DetectedQuestion, Annotation } from '../../types';
+import type { ChatMessage, PageDetailData, Annotation } from '../../types';
 
 export const AIAssistantSidebar: React.FC = () => {
   const {
@@ -46,7 +43,7 @@ export const AIAssistantSidebar: React.FC = () => {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Hello! I am your AI Study Assistant. You can ask me questions about this document, select equations or concepts to explain simply, or auto-detect and solve questions.',
+        'Hello! I am your AI Study Assistant. You can ask me questions about this document or select equations and concepts for a simple explanation.',
       created_at: new Date().toISOString(),
     },
   ]);
@@ -68,15 +65,8 @@ export const AIAssistantSidebar: React.FC = () => {
   // Page Intelligence & OCR State
   const [pageDetail, setPageDetail] = useState<PageDetailData | null>(null);
   const [ocrRunning, setOcrRunning] = useState(false);
+  const [docOcrRunning, setDocOcrRunning] = useState(false);
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
-
-  // Question Detection State
-  const [questions, setQuestions] = useState<DetectedQuestion[]>([]);
-  const [detectingQuestions, setDetectingQuestions] = useState(false);
-  const [questionFilter, setQuestionFilter] = useState<'all' | 'theory' | 'numerical' | 'derivation' | 'mcq' | 'circuit'>('all');
-  const [editingQuestion, setEditingQuestion] = useState<DetectedQuestion | null>(null);
-  const [solvingQuestionIds, setSolvingQuestionIds] = useState<Record<string, boolean>>({});
-  const [solvingAll, setSolvingAll] = useState(false);
 
   // Annotations & Notes State
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
@@ -84,16 +74,23 @@ export const AIAssistantSidebar: React.FC = () => {
   const [newNoteColor, setNewNoteColor] = useState('#fef08a');
   const [addingNote, setAddingNote] = useState(false);
 
-  // Fetch questions when document changes or questions tab is active
   useEffect(() => {
     if (!currentDocument) {
-      setQuestions([]);
       setAnnotations([]);
       return;
     }
-    api.getQuestions(currentDocument.id).then(setQuestions).catch(() => {});
     api.getAnnotations(currentDocument.id).then(setAnnotations).catch(() => {});
   }, [currentDocument?.id, rightSidebarTab]);
+
+  useEffect(() => {
+    if (!currentDocument) return;
+    let active = true;
+    const refresh = () => {
+      api.getAnnotations(currentDocument.id).then(items => { if (active) setAnnotations(items); }).catch(() => {});
+    };
+    window.addEventListener(ANNOTATIONS_CHANGED, refresh);
+    return () => { active = false; window.removeEventListener(ANNOTATIONS_CHANGED, refresh); };
+  }, [currentDocument]);
 
   // Fetch page details whenever current document or current page changes
   useEffect(() => {
@@ -117,7 +114,11 @@ export const AIAssistantSidebar: React.FC = () => {
     };
   }, [currentDocument?.id, currentPage]);
 
-  if (!rightSidebarOpen) return null;
+  if (!rightSidebarOpen) return (
+    <button className="panel-rail" title="Open AI Assistant" onClick={toggleRightSidebar}>
+      <Sparkles size={18} /><span>AI Assistant</span>
+    </button>
+  );
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,7 +225,6 @@ export const AIAssistantSidebar: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const [docOcrRunning, setDocOcrRunning] = useState(false);
 
   const handleTriggerDocOCR = async () => {
     if (!currentDocument) return;
@@ -257,54 +257,6 @@ export const AIAssistantSidebar: React.FC = () => {
     }
   };
 
-  const handleDetectQuestions = async () => {
-    if (!currentDocument) return;
-    setDetectingQuestions(true);
-    try {
-      const detected = await api.detectQuestions(currentDocument.id);
-      setQuestions(detected);
-    } catch (err: any) {
-      alert(`Question detection error: ${err.message}`);
-    } finally {
-      setDetectingQuestions(false);
-    }
-  };
-
-  const handleDeleteQuestion = async (qId: string) => {
-    if (!confirm('Remove this detected question?')) return;
-    try {
-      await api.deleteQuestion(qId);
-      setQuestions((prev) => prev.filter((q) => q.id !== qId));
-    } catch (err: any) {
-      alert(`Delete error: ${err.message}`);
-    }
-  };
-
-  const handleSolveQuestion = async (qId: string, style: string) => {
-    setSolvingQuestionIds((prev) => ({ ...prev, [qId]: true }));
-    try {
-      const updatedQ = await api.solveQuestion(qId, style);
-      setQuestions((prev) => prev.map((q) => (q.id === qId ? updatedQ : q)));
-    } catch (err: any) {
-      alert(`Solver error: ${err.message}`);
-    } finally {
-      setSolvingQuestionIds((prev) => ({ ...prev, [qId]: false }));
-    }
-  };
-
-  const handleSolveAllQuestions = async () => {
-    if (!currentDocument || questions.length === 0) return;
-    setSolvingAll(true);
-    try {
-      const solvedQuestions = await api.solveAllQuestions(currentDocument.id, 'exam_oriented');
-      setQuestions(solvedQuestions);
-    } catch (err: any) {
-      alert(`Batch solver error: ${err.message}`);
-    } finally {
-      setSolvingAll(false);
-    }
-  };
-
   const handleCreateNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentDocument || !newNoteText.trim()) return;
@@ -333,16 +285,16 @@ export const AIAssistantSidebar: React.FC = () => {
     }
   };
 
-  const filteredQuestions = questions.filter((q) => {
-    if (questionFilter === 'all') return true;
-    return q.question_type.toLowerCase() === questionFilter.toLowerCase();
-  });
-
   return (
     <>
-      <aside className="w-[420px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col h-[calc(100vh-3rem)] z-10 select-none transition-colors">
+      <aside aria-label="AI study assistant" className="assistant-panel spatial-panel w-[420px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col h-[calc(100vh-3rem)] z-10 select-none transition-colors">
+        <div className="panel-heading">
+          <button className="panel-toggle" title="Collapse AI Assistant" onClick={toggleRightSidebar}>
+            <Sparkles size={18} /> AI Assistant <PanelRightClose size={16} className="ml-auto" />
+          </button>
+        </div>
         {/* Top Header & Tabs */}
-        <div className="border-b border-slate-200 dark:border-slate-800 px-2.5 py-2 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
+        <div className="assistant-tabs border-b border-slate-200 dark:border-slate-800 px-2.5 py-2 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
           <div className="flex items-center space-x-0.5">
             <TabButton
               active={rightSidebarTab === 'chat'}
@@ -363,12 +315,6 @@ export const AIAssistantSidebar: React.FC = () => {
               label="Summary"
             />
             <TabButton
-              active={rightSidebarTab === 'questions'}
-              onClick={() => setRightSidebarTab('questions')}
-              icon={<HelpCircle className="w-3 h-3" />}
-              label="Questions"
-            />
-            <TabButton
               active={rightSidebarTab === 'notes'}
               onClick={() => setRightSidebarTab('notes')}
               icon={<StickyNote className="w-3 h-3" />}
@@ -376,13 +322,6 @@ export const AIAssistantSidebar: React.FC = () => {
             />
           </div>
 
-          <button
-            onClick={toggleRightSidebar}
-            className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 ml-1"
-            title="Close AI Assistant"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Page Intelligence Bar */}
@@ -393,10 +332,10 @@ export const AIAssistantSidebar: React.FC = () => {
               <span
                 className={`font-semibold capitalize px-1.5 py-0.2 rounded text-[10px] ${
                   pageDetail.classification === 'digital'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                    ? 'bg-gold-100 text-gold-700 dark:bg-gold-950/60 dark:text-gold-400'
                     : pageDetail.classification === 'scanned'
-                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
-                    : 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-400'
+                    ? 'bg-gold-100 text-gold-700 dark:bg-gold-950/60 dark:text-gold-400'
+                    : 'bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-400'
                 }`}
               >
                 {pageDetail.classification}
@@ -407,20 +346,18 @@ export const AIAssistantSidebar: React.FC = () => {
               <button
                 onClick={handleTriggerDocOCR}
                 disabled={docOcrRunning || ocrRunning}
-                className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 hover:bg-purple-100 text-[10px] font-medium transition-colors disabled:opacity-40"
+                className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-300 hover:bg-brand-100 text-[10px] font-medium transition-colors disabled:opacity-40"
                 title="Transcribe all pages in this document with AI Vision OCR"
               >
-                <ScanText className={`w-3 h-3 ${docOcrRunning ? 'animate-spin' : ''}`} />
                 <span>{docOcrRunning ? 'Transcribing...' : 'OCR All'}</span>
               </button>
 
               <button
                 onClick={handleTriggerPageOCR}
                 disabled={ocrRunning || docOcrRunning}
-                className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 text-[10px] font-medium transition-colors disabled:opacity-40"
+                className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-300 hover:bg-brand-100 text-[10px] font-medium transition-colors disabled:opacity-40"
                 title="Run OCR on active page"
               >
-                <ScanText className={`w-3 h-3 ${ocrRunning ? 'animate-spin' : ''}`} />
                 <span>{ocrRunning ? 'Scanning...' : 'OCR Page'}</span>
               </button>
 
@@ -436,24 +373,23 @@ export const AIAssistantSidebar: React.FC = () => {
         )}
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-3 text-slate-800 dark:text-slate-200">
+        <div className="assistant-content flex-1 overflow-y-auto p-3 text-slate-800 dark:text-slate-200">
           {/* TAB: CHAT */}
           {rightSidebarTab === 'chat' && (
             <div className="flex flex-col h-full justify-between">
               {currentDocument && (!pageDetail?.extracted_text || pageDetail.extracted_text.length < 30) && (
-                <div className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed flex flex-col space-y-1.5">
+                <div className="mb-3 p-2.5 rounded-lg bg-gold-50 dark:bg-gold-950/40 border border-gold-200 dark:border-gold-800/60 text-gold-800 dark:text-gold-300 text-[11px] leading-relaxed flex flex-col space-y-1.5">
                   <div className="font-semibold flex items-center space-x-1">
                     <span>📝 Handwritten / Scanned Notes Detected</span>
                   </div>
-                  <p className="text-[10.5px] text-amber-700 dark:text-amber-400">
+                  <p className="text-[10.5px] text-gold-700 dark:text-gold-400">
                     This document has no selectable digital text. Click below to transcribe handwritten notes with AI Vision so AI can answer questions!
                   </p>
                   <button
                     onClick={handleTriggerDocOCR}
                     disabled={docOcrRunning}
-                    className="self-start px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-medium text-[10px] transition-colors flex items-center space-x-1 disabled:opacity-50"
+                    className="self-start px-2 py-1 rounded bg-gold-600 hover:bg-gold-700 text-white font-medium text-[10px] transition-colors flex items-center space-x-1 disabled:opacity-50"
                   >
-                    <ScanText className={`w-3 h-3 ${docOcrRunning ? 'animate-spin' : ''}`} />
                     <span>{docOcrRunning ? 'Transcribing Document with AI...' : 'Transcribe Handwritten Notes with AI'}</span>
                   </button>
                 </div>
@@ -469,7 +405,7 @@ export const AIAssistantSidebar: React.FC = () => {
                     <div
                       className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
                         msg.role === 'user'
-                          ? 'bg-blue-600 text-white shadow-xs'
+                          ? 'bg-action text-white shadow-xs'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 shadow-xs'
                       }`}
                     >
@@ -488,9 +424,9 @@ export const AIAssistantSidebar: React.FC = () => {
                               key={idx}
                               onClick={() => setPage(cite.page_number)}
                               title={cite.snippet || `Jump to Page ${cite.page_number}`}
-                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 hover:border-blue-300 dark:hover:bg-blue-900/60 transition-all cursor-pointer shadow-2xs"
+                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100 hover:border-brand-300 dark:hover:bg-brand-900/60 transition-all cursor-pointer shadow-2xs"
                             >
-                              <BookOpen className="w-2.5 h-2.5 text-blue-600 dark:text-blue-400" />
+                              <BookOpen className="w-2.5 h-2.5 text-brand-600 dark:text-brand-400" />
                               <span>Page {cite.page_number}</span>
                             </button>
                           ))}
@@ -501,26 +437,28 @@ export const AIAssistantSidebar: React.FC = () => {
                 ))}
                 {chatLoading && (
                   <div className="flex items-center space-x-2 text-slate-400 text-xs py-1">
-                    <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+                    <div className="w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
                     <span>AI is thinking...</span>
                   </div>
                 )}
               </div>
 
               {/* Chat Input */}
-              <form onSubmit={handleSendMessage} className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <form onSubmit={handleSendMessage} className="chat-composer mt-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div className="relative flex items-center">
                   <input
                     type="text"
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
+                    aria-label="Ask a question about this PDF"
                     placeholder="Ask a question about this PDF..."
-                    className="w-full text-xs py-2 pl-3 pr-9 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full text-xs py-2 pl-3 pr-9 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
                   <button
+                    aria-label="Send message"
                     type="submit"
                     disabled={!chatInput.trim() || chatLoading}
-                    className="absolute right-1.5 p-1 text-blue-600 disabled:opacity-40 hover:bg-blue-50 dark:hover:bg-blue-900/40 rounded transition-colors"
+                    className="absolute right-1.5 p-1 text-brand-600 disabled:opacity-40 hover:bg-brand-50 dark:hover:bg-brand-900/40 rounded transition-colors"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>
@@ -537,7 +475,7 @@ export const AIAssistantSidebar: React.FC = () => {
                   Selected Text
                 </label>
                 {selectedText ? (
-                  <div className="p-2.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-xs text-slate-700 dark:text-slate-300 italic select-text">
+                  <div className="p-2.5 rounded-lg bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/40 text-xs text-slate-700 dark:text-slate-300 italic select-text">
                     "{selectedText}"
                   </div>
                 ) : (
@@ -551,7 +489,7 @@ export const AIAssistantSidebar: React.FC = () => {
               {pageDetail && pageDetail.equations && pageDetail.equations.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    <Calculator className="w-3.5 h-3.5 text-blue-500" />
+                    <Calculator className="w-3.5 h-3.5 text-brand-500" />
                     <span>Recognized Equations ({pageDetail.equations.length})</span>
                   </div>
                   <div className="space-y-1.5">
@@ -583,7 +521,7 @@ export const AIAssistantSidebar: React.FC = () => {
                       onClick={() => setExplainStyle(style.id as any)}
                       className={`py-1.5 px-2 text-xs font-medium rounded-md border text-center transition-all ${
                         explainStyle === style.id
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          ? 'bg-action text-white border-brand-600 shadow-xs'
                           : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -596,7 +534,7 @@ export const AIAssistantSidebar: React.FC = () => {
               <button
                 onClick={handleGenerateExplanation}
                 disabled={!selectedText || explaining}
-                className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5 shadow-xs"
+                className="w-full py-2 px-3 bg-action text-white rounded-lg text-xs font-medium hover:bg-action-hover disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5 shadow-xs"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${explaining ? 'animate-spin' : ''}`} />
                 <span>{explaining ? 'Generating Explanation...' : 'Explain Selected Concept'}</span>
@@ -612,8 +550,8 @@ export const AIAssistantSidebar: React.FC = () => {
                     >
                       {explainCopied ? (
                         <>
-                          <Check className="w-3 h-3 text-emerald-500" />
-                          <span className="text-emerald-500">Copied</span>
+                          <Check className="w-3 h-3 text-gold-500" />
+                          <span className="text-gold-500">Copied</span>
                         </>
                       ) : (
                         <>
@@ -646,7 +584,7 @@ export const AIAssistantSidebar: React.FC = () => {
                       onClick={() => setSummaryType(item.id as any)}
                       className={`py-1.5 px-1 text-xs font-medium rounded-md border text-center transition-all ${
                         summaryType === item.id
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          ? 'bg-action text-white border-brand-600 shadow-xs'
                           : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -659,7 +597,7 @@ export const AIAssistantSidebar: React.FC = () => {
               <button
                 onClick={() => handleGenerateSummary()}
                 disabled={summaryLoading || !currentDocument}
-                className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5 shadow-xs"
+                className="w-full py-2 px-3 bg-action text-white rounded-lg text-xs font-medium hover:bg-action-hover disabled:opacity-40 transition-colors flex items-center justify-center space-x-1.5 shadow-xs"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${summaryLoading ? 'animate-spin' : ''}`} />
                 <span>
@@ -685,8 +623,8 @@ export const AIAssistantSidebar: React.FC = () => {
                       >
                         {summaryCopied ? (
                           <>
-                            <Check className="w-3 h-3 text-emerald-500" />
-                            <span className="text-emerald-500">Copied</span>
+                            <Check className="w-3 h-3 text-gold-500" />
+                            <span className="text-gold-500">Copied</span>
                           </>
                         ) : (
                           <>
@@ -697,7 +635,7 @@ export const AIAssistantSidebar: React.FC = () => {
                       </button>
                       <button
                         onClick={handleDownloadSummaryMarkdown}
-                        className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline transition-colors"
+                        className="inline-flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 hover:underline transition-colors"
                         title="Download Markdown summary file"
                       >
                         <Download className="w-3 h-3" />
@@ -708,99 +646,13 @@ export const AIAssistantSidebar: React.FC = () => {
                 </div>
               ) : (
                 <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-2">
-                  <div className="flex items-center space-x-1.5 text-blue-600 dark:text-blue-400 font-medium">
+                  <div className="flex items-center space-x-1.5 text-brand-600 dark:text-brand-400 font-medium">
                     <BookOpen className="w-4 h-4" />
                     <span>Executive Overview</span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-300">
                     Document "{currentDocument?.title || 'Active Document'}" contains {currentDocument?.page_count || 1} pages. Click the button above to generate a multi-tier summary or formula cheat sheet.
                   </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB: QUESTIONS */}
-          {rightSidebarTab === 'questions' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-1.5">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Questions ({questions.length})
-                  </span>
-                </div>
-                <div className="flex items-center space-x-1">
-                  <button
-                    onClick={handleDetectQuestions}
-                    disabled={detectingQuestions || !currentDocument}
-                    className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 text-xs font-medium transition-colors disabled:opacity-40 shadow-xs"
-                    title="Automatically scan and detect all questions in this PDF"
-                  >
-                    <Sparkles className={`w-3 h-3 ${detectingQuestions ? 'animate-spin' : ''}`} />
-                    <span>{detectingQuestions ? 'Detecting...' : 'Detect'}</span>
-                  </button>
-                  {questions.length > 0 && (
-                    <button
-                      onClick={handleSolveAllQuestions}
-                      disabled={solvingAll}
-                      className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline px-1 disabled:opacity-50"
-                      title="Solve all detected questions with exam-oriented marking scheme"
-                    >
-                      {solvingAll ? 'Solving All...' : 'Solve All'}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Question Type Filter Pills */}
-              {questions.length > 0 && (
-                <div className="flex items-center space-x-1 overflow-x-auto pb-1 no-scrollbar text-[10px]">
-                  {(['all', 'theory', 'numerical', 'derivation', 'mcq', 'circuit'] as const).map((filter) => (
-                    <button
-                      key={filter}
-                      onClick={() => setQuestionFilter(filter)}
-                      className={`px-2 py-0.5 rounded-full capitalize whitespace-nowrap transition-colors ${
-                        questionFilter === filter
-                          ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 font-medium'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-                      }`}
-                    >
-                      {filter}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Question Cards List */}
-              {filteredQuestions.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
-                  <p>
-                    {questions.length === 0
-                      ? 'No questions detected yet. Click "Detect" to extract questions, derivations, and numericals from this document.'
-                      : 'No questions match the selected filter.'}
-                  </p>
-                  {questions.length === 0 && (
-                    <button
-                      onClick={handleDetectQuestions}
-                      disabled={detectingQuestions || !currentDocument}
-                      className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 rounded text-xs font-medium hover:bg-blue-100"
-                    >
-                      Run Question Detector
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {filteredQuestions.map((q) => (
-                    <SolutionCard
-                      key={q.id}
-                      question={q}
-                      onSolve={handleSolveQuestion}
-                      onEdit={(question) => setEditingQuestion(question)}
-                      onDelete={handleDeleteQuestion}
-                      isSolving={!!solvingQuestionIds[q.id] || solvingAll}
-                    />
-                  ))}
                 </div>
               )}
             </div>
@@ -816,7 +668,7 @@ export const AIAssistantSidebar: React.FC = () => {
                 {currentDocument && (
                   <button
                     onClick={() => setAddingNote(!addingNote)}
-                    className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 transition-colors"
+                    className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-300 hover:bg-brand-100 transition-colors"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Note</span>
@@ -838,7 +690,7 @@ export const AIAssistantSidebar: React.FC = () => {
                     onChange={(e) => setNewNoteText(e.target.value)}
                     placeholder={`Write your note for Page ${currentPage}...`}
                     rows={3}
-                    className="w-full text-xs p-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full text-xs p-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
                     autoFocus
                   />
 
@@ -857,7 +709,7 @@ export const AIAssistantSidebar: React.FC = () => {
                           onClick={() => setNewNoteColor(c.color)}
                           style={{ backgroundColor: c.color }}
                           className={`w-4 h-4 rounded-full border transition-transform ${
-                            newNoteColor === c.color ? 'scale-125 border-slate-800 ring-2 ring-blue-500' : 'border-slate-300'
+                            newNoteColor === c.color ? 'scale-125 border-slate-800 ring-2 ring-brand-500' : 'border-slate-300'
                           }`}
                           title={c.name}
                         />
@@ -875,7 +727,7 @@ export const AIAssistantSidebar: React.FC = () => {
                       <button
                         type="submit"
                         disabled={!newNoteText.trim()}
-                        className="px-3 py-1 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 shadow-xs"
+                        className="px-3 py-1 text-xs font-semibold bg-action text-white rounded-lg hover:bg-action-hover disabled:opacity-40 shadow-xs"
                       >
                         Save Note
                       </button>
@@ -900,7 +752,7 @@ export const AIAssistantSidebar: React.FC = () => {
                         <div className="flex items-center space-x-2">
                           <button
                             onClick={() => setPage(ann.page_number)}
-                            className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:underline"
+                            className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-300 hover:underline"
                           >
                             <BookOpen className="w-2.5 h-2.5" />
                             <span>Page {ann.page_number}</span>
@@ -915,7 +767,7 @@ export const AIAssistantSidebar: React.FC = () => {
 
                         <button
                           onClick={() => handleDeleteAnnotation(ann.id)}
-                          className="p-1 text-slate-400 hover:text-red-500 rounded transition-colors"
+                          className="p-1 text-slate-400 hover:text-warm-500 rounded transition-colors"
                           title="Delete note"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -959,17 +811,6 @@ export const AIAssistantSidebar: React.FC = () => {
         />
       )}
 
-      {/* Question Edit Modal */}
-      {editingQuestion && (
-        <QuestionEditModal
-          question={editingQuestion}
-          onClose={() => setEditingQuestion(null)}
-          onSaved={(updated) => {
-            setQuestions((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
-            setEditingQuestion(null);
-          }}
-        />
-      )}
     </>
   );
 };
@@ -985,9 +826,10 @@ const TabButton: React.FC<TabButtonProps> = ({ active, onClick, icon, label }) =
   return (
     <button
       onClick={onClick}
+      aria-pressed={active}
       className={`flex items-center space-x-1 px-1.5 py-1 rounded-md text-[11px] font-medium transition-colors shrink-0 ${
         active
-          ? 'bg-blue-600 text-white shadow-xs'
+          ? 'bg-action text-white shadow-xs'
           : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
       }`}
     >

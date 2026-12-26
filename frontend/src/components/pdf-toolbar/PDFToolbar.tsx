@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Menu,
   ChevronLeft,
   ChevronRight,
   ZoomIn,
@@ -10,24 +9,21 @@ import {
   Search,
   Download,
   Printer,
-  Sparkles,
   Sun,
   Moon,
-  Minimize2,
   FileText,
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
+import { useLibrary } from '../../stores/useLibrary';
 import { api } from '../../services/api';
 
-export const PDFToolbar: React.FC = () => {
+export const PDFToolbar: React.FC<{ onFullscreen: () => void }> = ({ onFullscreen }) => {
   const {
     currentPage,
     totalPages,
     scale,
     darkMode,
-    leftSidebarOpen,
-    rightSidebarOpen,
     searchOpen,
     setPage,
     nextPage,
@@ -36,13 +32,13 @@ export const PDFToolbar: React.FC = () => {
     zoomOut,
     resetZoom,
     rotateClockwise,
-    toggleLeftSidebar,
-    toggleRightSidebar,
     setSearchOpen,
     toggleDarkMode,
   } = useReaderStore();
 
   const { currentDocument } = useDocumentStore();
+
+  const title = useLibrary(state => currentDocument && (state.names[currentDocument.id] || currentDocument.title));
 
   const handleDownload = () => {
     if (!currentDocument) return;
@@ -65,35 +61,11 @@ export const PDFToolbar: React.FC = () => {
     iframe.contentWindow?.print();
   };
 
-  const [isFullscreen, setIsFullscreen] = React.useState(false);
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen();
-      setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-        setIsFullscreen(false);
-      }
-    }
-  };
-
   return (
-    <header className="h-12 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-3 select-none z-20 transition-colors">
+    <header aria-label="PDF controls" className="reader-toolbar h-12 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-3 select-none z-20 transition-colors">
       {/* Left controls */}
       <div className="flex items-center space-x-1">
-        <button
-          onClick={toggleLeftSidebar}
-          className={`p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors ${
-            leftSidebarOpen ? 'bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400' : ''
-          }`}
-          title="Toggle Left Sidebar"
-        >
-          <Menu className="w-4 h-4" />
-        </button>
-
-        <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
-
+        <span className="wordmark">Smart<span>PDF</span></span>
         {/* Page navigation */}
         <div className="flex items-center space-x-1 text-xs text-slate-600 dark:text-slate-400">
           <button
@@ -106,12 +78,13 @@ export const PDFToolbar: React.FC = () => {
           </button>
           <div className="flex items-center space-x-1">
             <input
+              aria-label="Current page"
               type="number"
               min={1}
               max={totalPages || 1}
               value={currentPage}
               onChange={(e) => setPage(parseInt(e.target.value) || 1)}
-              className="w-10 text-center font-medium py-0.5 px-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-10 text-center font-medium py-0.5 px-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
             <span>/ {totalPages || 1}</span>
           </div>
@@ -155,18 +128,18 @@ export const PDFToolbar: React.FC = () => {
 
       {/* Middle: Document Title & Badge */}
       <div className="hidden md:flex items-center space-x-2 max-w-md truncate px-2">
-        <FileText className="w-4 h-4 text-blue-500 shrink-0" />
+        <FileText className="w-4 h-4 text-brand-500 shrink-0" />
         <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-          {currentDocument?.title || 'No Document Loaded'}
+          {title || 'No Document Loaded'}
         </span>
         {currentDocument && (
           <span
             className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${
               currentDocument.document_type === 'digital'
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                ? 'bg-gold-100 text-gold-700 dark:bg-gold-950/40 dark:text-gold-400'
                 : currentDocument.document_type === 'scanned'
-                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-                : 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400'
+                ? 'bg-gold-100 text-gold-700 dark:bg-gold-950/40 dark:text-gold-400'
+                : 'bg-brand-100 text-brand-700 dark:bg-brand-950/40 dark:text-brand-400'
             }`}
           >
             {currentDocument.document_type}
@@ -187,7 +160,7 @@ export const PDFToolbar: React.FC = () => {
         <button
           onClick={() => setSearchOpen(!searchOpen)}
           className={`p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${
-            searchOpen ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
+            searchOpen ? 'bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'
           }`}
           title="Search in PDF"
         >
@@ -213,11 +186,11 @@ export const PDFToolbar: React.FC = () => {
         </button>
 
         <button
-          onClick={toggleFullscreen}
+          onClick={onFullscreen} disabled={!currentDocument}
           className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
           title="Fullscreen Reading"
         >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          <Maximize2 className="w-4 h-4" />
         </button>
 
         <button
@@ -225,24 +198,9 @@ export const PDFToolbar: React.FC = () => {
           className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
           title="Toggle Dark Mode"
         >
-          {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          {darkMode ? <Sun className="w-4 h-4 text-gold-400" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
-
-        {/* AI Assistant toggle */}
-        <button
-          onClick={toggleRightSidebar}
-          className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
-            rightSidebarOpen
-              ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
-              : 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50'
-          }`}
-          title="Toggle AI Study Assistant"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">AI Assistant</span>
-        </button>
       </div>
     </header>
   );

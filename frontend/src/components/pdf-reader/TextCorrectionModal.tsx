@@ -56,20 +56,20 @@ export const TextCorrectionModal: React.FC<TextCorrectionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+      <div role="dialog" aria-modal="true" aria-label="Review extracted text" className="spatial-dialog bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
           <div className="flex items-center space-x-2">
-            <Edit3 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Edit3 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               Review & Correct Page {pageNumber} Text
             </h3>
             <span
               className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                 confidence >= 0.85
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
+                  ? 'bg-gold-100 text-gold-700 dark:bg-gold-950/60 dark:text-gold-400'
+                  : 'bg-gold-100 text-gold-700 dark:bg-gold-950/60 dark:text-gold-400'
               }`}
             >
               {Math.round(confidence * 100)}% Confidence
@@ -77,6 +77,7 @@ export const TextCorrectionModal: React.FC<TextCorrectionModalProps> = ({
           </div>
 
           <button
+            aria-label="Close dialog"
             onClick={onClose}
             className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
           >
@@ -86,8 +87,8 @@ export const TextCorrectionModal: React.FC<TextCorrectionModalProps> = ({
 
         {/* Warning Banner if confidence is low */}
         {(isUncertain || confidence < 0.85 || warningMessage) && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60 px-4 py-2 flex items-center space-x-2 text-xs text-amber-800 dark:text-amber-300">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="bg-gold-50 dark:bg-gold-950/40 border-b border-gold-200 dark:border-gold-900/60 px-4 py-2 flex items-center space-x-2 text-xs text-gold-800 dark:text-gold-300">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-gold-600 dark:text-gold-400" />
             <span>
               {warningMessage || 'Low OCR confidence. Please compare the extracted text with the original page.'}
             </span>
@@ -128,7 +129,7 @@ export const TextCorrectionModal: React.FC<TextCorrectionModalProps> = ({
                 <button
                   onClick={handleRetryOCR}
                   disabled={retrying}
-                  className="p-1 rounded text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                  className="p-1 rounded text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30"
                   title="Retry OCR with selected provider"
                 >
                   <RefreshCw className={`w-3 h-3 ${retrying ? 'animate-spin' : ''}`} />
@@ -140,7 +141,7 @@ export const TextCorrectionModal: React.FC<TextCorrectionModalProps> = ({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Extracted text will appear here. You can manually edit or correct mathematical expressions and words."
-              className="flex-1 w-full p-3 font-mono text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none min-h-[45vh]"
+              className="flex-1 w-full p-3 font-mono text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500 resize-none min-h-[45vh]"
             />
           </div>
         </div>
@@ -160,7 +161,7 @@ export const TextCorrectionModal: React.FC<TextCorrectionModalProps> = ({
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-4 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors flex items-center space-x-1.5 shadow-sm"
+              className="px-4 py-1.5 bg-action text-white rounded-lg text-xs font-medium hover:bg-action-hover disabled:opacity-40 transition-colors flex items-center space-x-1.5 shadow-sm"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{saving ? 'Saving...' : 'Save Verified Text'}</span>

@@ -25,7 +25,7 @@ export const KaTeXMath: React.FC<KaTeXMathProps> = ({ math, block = false, class
       });
     } catch (e) {
       console.error('KaTeX rendering error:', e);
-      return `<span class="text-red-500 font-mono text-xs">${math}</span>`;
+      return `<span class="text-warm-500 font-mono text-xs">${math}</span>`;
     }
   }, [math, block]);
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type LeftTab = 'library' | 'thumbnails' | 'outline' | 'bookmarks';
-export type RightTab = 'chat' | 'explain' | 'summary' | 'questions' | 'notes';
+export type RightTab = 'chat' | 'explain' | 'summary' | 'notes';
 export type FitMode = 'custom' | 'width' | 'page';
 
 interface ReaderState {

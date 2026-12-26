@@ -1,3 +1,4 @@
+import { notifyAnnotationsChanged } from '../utils/pdfAnnotations';
 import type { DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData, DetectedQuestion } from '../types';
 
 const API_BASE = '/api';
@@ -82,12 +83,15 @@ export const api = {
       body: JSON.stringify(data),
     });
     if (!res.ok) throw new Error('Failed to save annotation');
-    return res.json();
+    const annotation = await res.json();
+    notifyAnnotationsChanged(documentId);
+    return annotation;
   },
 
   async deleteAnnotation(annotationId: string): Promise<void> {
     const res = await fetch(`${API_BASE}/annotations/${annotationId}`, { method: 'DELETE' });
     if (!res.ok && res.status !== 204) throw new Error('Failed to delete annotation');
+    notifyAnnotationsChanged('');
   },
 
   // Bookmarks

@@ -71,7 +71,7 @@ export const MathMarkdownRenderer: React.FC<MathMarkdownRendererProps> = ({ cont
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-2">
-              <span className="text-blue-500 font-bold select-none">•</span>
+              <span className="text-brand-500 font-bold select-none">•</span>
               <span>{renderFormattedText(trimmed.slice(2))}</span>
             </div>
           );
