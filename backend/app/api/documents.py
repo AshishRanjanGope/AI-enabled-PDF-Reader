@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from typing import List
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
@@ -6,14 +5,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from app.database.session import get_db
-from app.models.document import Document, DocumentPage, DocumentElement
+from app.api.auth import current_account
+from app.models.account import Account
+from app.models.document import Document, DocumentPage
 from app.schemas.document import DocumentResponse, DocumentDetailResponse, DocumentPageResponse
 from app.storage.file_storage import storage_service
-from app.document_processing.pdf_extractor import pdf_extractor
+from app.document_processing.import_pdf import import_pdf
 from app.document_processing.page_renderer import page_renderer
-import logging
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/documents", tags=["Documents"])
 
@@ -23,6 +21,7 @@ MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MB limit
 @router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
+    account: Account = Depends(current_account),
     db: AsyncSession = Depends(get_db)
 ):
     if not file.filename:
@@ -32,85 +31,24 @@ async def upload_document(
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file format: {ext}. Only PDF files are supported.")
 
-    content = await file.read()
+    content = await file.read(MAX_FILE_SIZE + 1)
     if len(content) == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File size exceeds maximum permitted limit (100MB).")
 
-    # Save to disk
-    doc_id, storage_path, file_size = storage_service.save_upload(content, file.filename)
-
-    # Inspect PDF using PyMuPDF
+    document = await import_pdf(db, account.id, file.filename, content)
     try:
-        doc_info = pdf_extractor.get_document_info(storage_path)
-        page_count = doc_info["page_count"]
-        title = doc_info["title"] or Path(file.filename).stem
-    except Exception as e:
-        logger.error(f"Failed to parse PDF {file.filename}: {e}")
-        # Clean up file
-        storage_service.delete_document_files(doc_id, storage_path)
-        raise HTTPException(status_code=400, detail=f"Invalid or corrupted PDF file: {str(e)}")
-
-    # Create document record
-    document = Document(
-        id=doc_id,
-        user_id="default-user",
-        title=title,
-        file_name=file.filename,
-        file_size=file_size,
-        storage_path=storage_path,
-        page_count=page_count,
-        processing_status="completed",
-        document_type="digital"
-    )
-    db.add(document)
-    await db.flush()
-
-    # Extract pages and create DocumentPage records
-    try:
-        all_pages = pdf_extractor.extract_all_pages(storage_path)
-        has_scanned = False
-        for p in all_pages:
-            page_rec = DocumentPage(
-                document_id=doc_id,
-                page_number=p["page_number"],
-                extracted_text=p["text"],
-                classification=p["classification"],
-                extraction_method="digital",
-                ocr_confidence=1.0 if p["classification"] == "digital" else 0.85,
-                processing_status="completed"
-            )
-            db.add(page_rec)
-            await db.flush()
-
-            # Store elements (blocks)
-            for b in p.get("blocks", []):
-                elem = DocumentElement(
-                    page_id=page_rec.id,
-                    element_type="paragraph",
-                    content=b["text"],
-                    bounding_box=b["bbox"]
-                )
-                db.add(elem)
-
-            if p["classification"] == "scanned":
-                has_scanned = True
-
-        if has_scanned:
-            document.document_type = "mixed" if any(p["classification"] == "digital" for p in all_pages) else "scanned"
-
         await db.commit()
-        await db.refresh(document)
-        return document
-    except Exception as e:
-        logger.error(f"Error during page extraction for {doc_id}: {e}")
-        await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Failed to process PDF pages: {str(e)}")
+    except Exception:
+        storage_service.delete_document_files(document.id, document.storage_path)
+        raise
+    return document
+
 
 @router.get("", response_model=List[DocumentResponse])
-async def list_documents(db: AsyncSession = Depends(get_db)):
-    stmt = select(Document).order_by(desc(Document.created_at))
+async def list_documents(account: Account = Depends(current_account), db: AsyncSession = Depends(get_db)):
+    stmt = select(Document).where(Document.user_id == account.id).order_by(desc(Document.created_at))
     result = await db.execute(stmt)
     return result.scalars().all()
 
@@ -133,7 +71,6 @@ async def get_document(document_id: str, db: AsyncSession = Depends(get_db)):
         "title": document.title,
         "file_name": document.file_name,
         "file_size": document.file_size,
-        "storage_path": document.storage_path,
         "page_count": document.page_count,
         "processing_status": document.processing_status,
         "ocr_status": document.ocr_status,

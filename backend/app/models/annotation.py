@@ -12,7 +12,7 @@ class Annotation(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     document_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
-    user_id = Column(String(36), default="default-user")
+    user_id = Column(String(36), nullable=False)
     page_number = Column(Integer, nullable=False)
     annotation_type = Column(String(50), default="highlight")  # highlight, underline, note
     color = Column(String(20), default="#ffeb3b")
@@ -29,7 +29,7 @@ class Bookmark(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     document_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
-    user_id = Column(String(36), default="default-user")
+    user_id = Column(String(36), nullable=False)
     page_number = Column(Integer, nullable=False)
     title = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=utc_now)

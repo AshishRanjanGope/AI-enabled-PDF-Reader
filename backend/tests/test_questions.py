@@ -1,7 +1,6 @@
 import pytest
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 
 def create_exam_pdf() -> bytes:
     doc = fitz.open()
@@ -21,8 +20,7 @@ def create_exam_pdf() -> bytes:
 
 @pytest.mark.asyncio
 async def test_question_detection_and_management():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # 1. Upload sample exam PDF
         pdf_bytes = create_exam_pdf()
         files = {"file": ("physics_exam.pdf", pdf_bytes, "application/pdf")}

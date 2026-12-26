@@ -14,7 +14,6 @@ class DocumentPageResponse(BaseModel):
     id: str
     page_number: int
     extracted_text: Optional[str] = ""
-    original_page_image_path: Optional[str] = None
     extraction_method: str
     ocr_confidence: Optional[float] = 1.0
     classification: str
@@ -25,7 +24,6 @@ class DocumentPageResponse(BaseModel):
 class DocumentResponse(DocumentBase):
     id: str
     user_id: Optional[str]
-    storage_path: str
     page_count: int
     processing_status: str
     ocr_status: str

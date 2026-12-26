@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { pdfjsLib } from '../../utils/pdfWorker';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
+import { SessionContext } from '../../services/session';
 import { api } from '../../services/api';
 import { Sparkles, FileText, Copy, Check, MessageSquare, Highlighter, StickyNote, Pencil, Eraser, MousePointer2 } from 'lucide-react';
 import { ANNOTATIONS_CHANGED, isGeometry, toPagePoint, toViewPoint } from '../../utils/pdfAnnotations';
@@ -31,6 +32,7 @@ export const PDFViewer: React.FC<{ reading: boolean }> = ({ reading }) => {
   } = useReaderStore();
 
   const { currentDocument } = useDocumentStore();
+  const { demoEndsAt } = React.useContext(SessionContext);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
@@ -232,16 +234,16 @@ export const PDFViewer: React.FC<{ reading: boolean }> = ({ reading }) => {
     }
   }, [currentPage]);
 
-  // Save reading position to localStorage
+  // Keep temporary document IDs out of persistent browser storage.
   useEffect(() => {
-    if (!currentDocument) return;
+    if (!currentDocument || demoEndsAt) return;
     try {
       localStorage.setItem(
         `smartpdf_reading_pos_${currentDocument.id}`,
         JSON.stringify({ page: currentPage, scale, rotation })
       );
     } catch {}
-  }, [currentDocument?.id, currentPage, scale, rotation]);
+  }, [currentDocument?.id, currentPage, scale, rotation, demoEndsAt]);
 
   // Copy selected text
   const handleCopy = () => {

@@ -1,9 +1,12 @@
-from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import asyncio
+from contextlib import asynccontextmanager, suppress
+from app.demo import cleanup_loop
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.database.session import init_db
-from app.api import health, documents, annotations, processing, questions, chat, summaries
+from app.api import auth, health, documents, annotations, processing, questions, chat, summaries
 import logging
 
 logging.basicConfig(
@@ -19,8 +22,14 @@ async def lifespan(app: FastAPI):
     _ = settings.storage_path
     # Initialize DB tables
     await init_db()
-    yield
-    logger.info("Application shutting down...")
+    cleaner = asyncio.create_task(cleanup_loop())
+    try:
+        yield
+    finally:
+        cleaner.cancel()
+        with suppress(asyncio.CancelledError):
+            await cleaner
+        logger.info("Application shutting down...")
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -39,12 +48,23 @@ app.add_middleware(
 
 # Include routers
 app.include_router(health.router)
-app.include_router(documents.router)
-app.include_router(annotations.router)
-app.include_router(processing.router)
-app.include_router(questions.router)
-app.include_router(chat.router)
-app.include_router(summaries.router)
+app.include_router(auth.router)
+for module in (documents, annotations, processing, questions, chat, summaries):
+    app.include_router(module.router, dependencies=[Depends(auth.require_owner)])
+
+
+@app.middleware("http")
+async def protect_private_data(request: Request, call_next):
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("origin")
+        if request.headers.get("sec-fetch-site") == "cross-site" or (
+            origin and origin != str(request.base_url).rstrip("/") and origin not in settings.CORS_ORIGINS
+        ):
+            return JSONResponse({"detail": "Untrusted origin"}, status_code=403)
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 @app.get("/")
 async def root():

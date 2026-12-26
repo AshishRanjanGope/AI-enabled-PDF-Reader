@@ -1,9 +1,16 @@
-import { useRef, useState } from 'react';
-import { ArrowUp, ChevronRight, Ellipsis, FileText, FolderClosed, FolderPlus, Search, Upload, X } from 'lucide-react';
+import { useContext, useRef, useState } from 'react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ArrowUp, ChevronRight, Ellipsis, FileText, FolderClosed, FolderPlus, Search, Upload, X } from 'lucide-react';
 import { useDocumentStore } from '../../stores/useDocumentStore';
 import { folderPath, placeDocument, useLibrary } from '../../stores/useLibrary';
-import type { Folder, View } from '../../stores/useLibrary';
+import type { Folder, SortKey, View } from '../../stores/useLibrary';
 import type { DocumentItem } from '../../types';
+
+import { SessionContext } from '../../services/session';
+
+const internalFile = 'application/x-smartpdf-id';
+const sortLabels: Record<SortKey, string> = {
+  name: 'Name', date: 'Date added', size: 'File size', pages: 'Page count',
+};
 
 type Entry = Folder & { doc?: DocumentItem };
 const views: Record<View, string> = {
@@ -13,9 +20,11 @@ const root = { id: '', name: 'My files', parent: '' };
 
 export function Library() {
   const { documents, currentDocument, loading, error, uploadFile, uploading, uploadProgress, selectDocument, deleteDocument } = useDocumentStore();
-  const { folders, locations, names, current, view } = useLibrary();
+  const { demoEndsAt } = useContext(SessionContext);
+  const { folders, locations, names, current, view, sort, descending } = useLibrary();
   const [query, setQuery] = useState('');
-  const [dragging, setDragging] = useState(false);
+  const [target, setTarget] = useState<string | null>(null);
+  const dragged = useRef<string | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [warning, setWarning] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -28,26 +37,68 @@ export function Library() {
   const counts = new Map<string, number>();
   for (const entry of entries) counts.set(entry.parent, (counts.get(entry.parent) || 0) + 1);
   const term = query.trim().toLowerCase();
+  const compare = (a: Entry, b: Entry) => {
+    if (!!a.doc !== !!b.doc) return a.doc ? 1 : -1;
+    const byName = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    if (!a.doc || !b.doc) return sort === 'name' && descending ? -byName : byName;
+    let difference = byName;
+    if (sort === 'date') difference = Date.parse(a.doc.created_at) - Date.parse(b.doc.created_at);
+    if (sort === 'size') difference = a.doc.file_size - b.doc.file_size;
+    if (sort === 'pages') difference = a.doc.page_count - b.doc.page_count;
+    return (descending ? -difference : difference) || byName;
+  };
   const visible = entries.filter(item => term
     ? [item.name, item.doc?.file_name].some(name => name?.toLowerCase().includes(term))
     : item.parent === current
-  ).sort((a, b) => Number(!!a.doc) - Number(!!b.doc) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  ).sort(compare);
   const fullPath = (id: string) => [root, ...folderPath(id, folders)].map(f => f.name).join(' / ');
   const open = (id: string) => {
     useLibrary.setState({ current: id });
     setQuery('');
   };
-  const upload = async (list: FileList | null) => {
+  const upload = async (list: FileList | null, destination = current) => {
     if (!list || uploading) return;
     for (const file of Array.from(list)) {
       try {
         const doc = await uploadFile(file);
-        placeDocument(doc.id, current);
+        placeDocument(doc.id, destination);
         setQuery('');
       } catch { break; } // The document store displays the upload error.
     }
     if (input.current) input.current.value = '';
   };
+  const dropTarget = (destination: string, background = false) => ({
+    onDragOver: (event: React.DragEvent) => {
+      const moving = dragged.current !== null;
+      if (!moving && !event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (moving && background) {
+        event.dataTransfer.dropEffect = 'none';
+        setTarget(null);
+        return;
+      }
+      event.dataTransfer.dropEffect = moving ? 'move' : 'copy';
+      setTarget(destination);
+    },
+    onDragLeave: (event: React.DragEvent) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(null);
+    },
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setTarget(null);
+      if (dragged.current !== null) {
+        const id = event.dataTransfer.getData(internalFile);
+        if (!background && id === dragged.current && files.some(file => file.id === id)) {
+          placeDocument(id, destination);
+        }
+        dragged.current = null;
+      } else {
+        void upload(event.dataTransfer.files, destination);
+      }
+    },
+  });
   const edit = (item: Entry) => {
     setWarning('');
     setEditing(item);
@@ -80,10 +131,8 @@ export function Library() {
   };
 
   return (
-    <section className={'file-browser' + (dragging ? ' dropping' : '')}
-      onDragOver={e => { e.preventDefault(); setDragging(true); }}
-      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
-      onDrop={e => { e.preventDefault(); setDragging(false); void upload(e.dataTransfer.files); }}>
+    <section className={'file-browser' + (target === current ? ' dropping' : '')} {...dropTarget(current, true)}>
+      {demoEndsAt && <div className="demo-notice">Demo files are deleted when you sign out or at <strong>{demoEndsAt}</strong>, whichever comes first.</div>}
       <div className="file-actions">
         <input ref={input} type="file" accept=".pdf,application/pdf" multiple hidden onChange={e => void upload(e.target.files)} />
         <button className="add-pdf" disabled={uploading} title="Upload PDFs or drop them here" onClick={() => input.current?.click()}>
@@ -95,10 +144,25 @@ export function Library() {
         </select>
       </div>
       <label className="file-search"><Search size={14} /><input type="search" placeholder="Search all files and folders" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <div className="library-sort">
+        <label>Sort by
+          <select aria-label="Sort by" value={sort} onChange={e => {
+            const key = e.target.value as SortKey;
+            useLibrary.setState({ sort: key, descending: key !== 'name' });
+          }}>
+            {Object.entries(sortLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <button type="button" title={descending ? 'Sort ascending' : 'Sort descending'}
+          onClick={() => useLibrary.setState({ descending: !descending })}>
+          {descending ? <ArrowDownWideNarrow size={16} /> : <ArrowUpNarrowWide size={16} />}
+          {sort === 'name' ? (descending ? 'Z-A' : 'A-Z') : sort === 'date' ? (descending ? 'Newest' : 'Oldest') : descending ? 'High first' : 'Low first'}
+        </button>
+      </div>
       <nav aria-label="Folder path" className="folder-path">
         {term ? <button onClick={() => setQuery('')}><X size={13} /> Results ({visible.length})</button> : <>
-          {current && <button title="Up one folder" onClick={() => open(path[path.length - 1].parent)}><ArrowUp size={14} /></button>}
-          {path.map(f => <button key={f.id} onClick={() => open(f.id)}>{f.id && <ChevronRight size={12} />}<span>{f.name}</span></button>)}
+          {current && <button {...dropTarget(path[path.length - 1].parent)} title="Up one folder" onClick={() => open(path[path.length - 1].parent)}><ArrowUp size={14} /></button>}
+          {path.map(f => <button key={f.id} {...dropTarget(f.id)} data-drop={target === f.id} onClick={() => open(f.id)}>{f.id && <ChevronRight size={12} />}<span>{f.name}</span></button>)}
           <small>{visible.length}</small>
         </>}
       </nav>
@@ -110,8 +174,17 @@ export function Library() {
             const { id, name, doc } = item;
             const Icon = doc ? FileText : FolderClosed;
             const count = doc ? doc.page_count : counts.get(id) || 0;
-            return <li key={id} aria-current={doc?.id === currentDocument?.id && !!doc}>
-              <button className="file-open" title={name} onClick={() => doc ? selectDocument(doc) : open(id)}>
+            return <li key={id} {...(!doc ? dropTarget(id) : {})} data-drop={!doc && target === id}
+              aria-current={doc?.id === currentDocument?.id && !!doc}>
+              <button className="file-open" title={name} draggable={!!doc}
+                onDragStart={event => {
+                  if (!doc) return;
+                  dragged.current = id;
+                  event.dataTransfer.setData(internalFile, id);
+                  event.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragEnd={() => { dragged.current = null; setTarget(null); }}
+                onClick={() => doc ? selectDocument(doc) : open(id)}>
                 {view !== 'names' && <Icon className={doc ? 'pdf-icon' : 'folder-icon'} size={view === 'large' ? 38 : 17} strokeWidth={1.6} />}
                 <span>{name}{!doc && view === 'names' && '/'}
                   {term ? <small>{fullPath(item.parent)}</small> : view === 'details' &&

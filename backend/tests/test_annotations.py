@@ -1,7 +1,6 @@
 import pytest
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 
 def create_sample_pdf() -> bytes:
     doc = fitz.open()
@@ -13,8 +12,7 @@ def create_sample_pdf() -> bytes:
 
 @pytest.mark.asyncio
 async def test_annotations_and_bookmarks_endpoints():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # 1. Upload a document
         pdf_bytes = create_sample_pdf()
         files = {"file": ("annot_test.pdf", pdf_bytes, "application/pdf")}

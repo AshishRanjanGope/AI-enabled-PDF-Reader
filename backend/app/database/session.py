@@ -14,7 +14,8 @@ elif db_url.startswith("sqlite:///"):
 
 engine = create_async_engine(
     db_url,
-    echo=settings.DEBUG,
+    echo=False,
+    hide_parameters=True,
     future=True,
     connect_args={"check_same_thread": False} if "sqlite" in db_url else {}
 )
@@ -39,6 +40,6 @@ async def get_db():
 async def init_db():
     async with engine.begin() as conn:
         # Import all models to ensure they register on Base
-        from app.models import document, question, annotation, chat, summary  # noqa: F401
+        from app.models import account, document, question, annotation, chat, summary  # noqa: F401
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Database initialized successfully.")

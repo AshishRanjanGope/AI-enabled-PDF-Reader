@@ -1,7 +1,6 @@
 import pytest
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 from app.document_processing.equation_extractor import equation_extractor
 from app.document_processing.pdf_classifier import PDFClassifier
 from app.document_processing.ocr_engine import ocr_engine
@@ -42,8 +41,7 @@ async def test_ocr_provider_abstraction(tmp_path):
 
 @pytest.mark.asyncio
 async def test_processing_and_ocr_endpoints():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # 1. Upload STEM PDF
         pdf_bytes = create_sample_stem_pdf()
         files = {"file": ("stem_test.pdf", pdf_bytes, "application/pdf")}

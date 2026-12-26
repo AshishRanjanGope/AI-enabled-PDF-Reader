@@ -1,7 +1,6 @@
 import pytest
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 from app.rag.chunker import chunker
 from app.rag.embeddings import embeddings_engine
 
@@ -62,8 +61,7 @@ async def test_embeddings_engine_similarity():
 
 @pytest.mark.asyncio
 async def test_rag_chat_endpoints():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # 1. Upload multi-page physics document
         pdf_bytes = create_physics_book_pdf()
         files = {"file": ("physics_textbook.pdf", pdf_bytes, "application/pdf")}
@@ -107,3 +105,17 @@ async def test_rag_chat_endpoints():
         chunks_resp = await client.get(f"/api/documents/{doc_id}/chunks")
         assert chunks_resp.status_code == 200
         assert len(chunks_resp.json()) >= 2
+
+
+def test_direct_chat_openings():
+    from app.rag.rag_engine import direct_answer, rag_engine
+    from app.rag.vector_store import SearchResult
+
+    assert direct_answer("Based on the provided document, a **crest** is a peak [Page 1].") == "A **crest** is a peak [Page 1]."
+    assert direct_answer("According to the PDF, the wave rises.") == "The wave rises."
+    assert direct_answer("Based on the document layout, choose a font.") == "Based on the document layout, choose a font."
+    chunk = SearchResult(chunk_id="wave", page_number=1, content="A crest is a peak.", score=1)
+    for query in ("crest", "amplitude"):
+        result = rag_engine._synthesize_fallback(query, [chunk])
+        assert result.answer == "A crest is a peak. [Page 1]"
+        assert result.citations[0].page_number == 1

@@ -289,3 +289,12 @@ button.bg-action:not(:disabled):hover { transform: translateY(-1px); box-shadow:
 [data-reading=true] .pdf-canvas { padding: 0; }
 .exit-reading { position: fixed; top: 14px; right: 20px; z-index: 50; display: flex; gap: 8px; align-items: center; padding: 9px 14px; color: white; background: #231832e6; font-size: 12px; border-radius: 20px; transition: opacity .2s; }
 .exit-reading[data-visible=false]:not(:focus-visible) { opacity: 0; pointer-events: none; }
+
+.library-sort, .library-sort label, .library-sort button { display: flex; align-items: center; gap: 5px; }
+.library-sort { justify-content: space-between; color: var(--muted); font-size: 11px; }
+.library-sort select, .library-sort button { background: var(--panel); color: var(--ink); border-radius: 6px; padding: 3px; font-size: 12px; min-height: 28px; cursor: pointer; }
+.library-sort button:hover, .library-sort select:hover { background-color: #9856c91c; }
+.file-open[draggable=true] { cursor: grab; }
+.file-open[draggable=true]:active { cursor: grabbing; }
+.file-browser [data-drop=true] { background: #a541dc26; outline: 2px solid #a350da; outline-offset: -2px; }
+.file-browser [data-drop=true] .folder-icon { transform: scale(1.1); }

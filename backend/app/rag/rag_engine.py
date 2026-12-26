@@ -9,6 +9,18 @@ from app.rag.vector_store import SearchResult
 
 logger = logging.getLogger(__name__)
 
+def direct_answer(text: str) -> str:
+    """Strip a generic opening only at the start, leaving quotes and citations intact."""
+    body = re.sub(
+        r"^\s*(?:based on|according to) (?:the |your )?(?:provided |uploaded )?"
+        r"(?:document|pdf|text|excerpts?|context)\s*[,:]\s*",
+        "", text, count=1, flags=re.IGNORECASE,
+    )
+    if not body or body == text:
+        return text
+    return re.sub(r"^(a|an|the|it|this|there|you|we)\b", lambda m: m[0].capitalize(), body)
+
+
 class Citation(BaseModel):
     page_number: int
     snippet: str
@@ -100,7 +112,9 @@ class RAGEngine:
                     "1. Always cite source pages using [Page X] whenever presenting facts or calculations.\n"
                     "2. Format mathematical equations with KaTeX syntax: $...$ for inline and $$...$$ for display equations.\n"
                     "3. If the provided context does not contain sufficient information to answer the question, clearly state that the document does not mention it.\n"
-                    "4. Be structured, concise, and academically precise."
+                    "4. Start with the answer itself. For a term, give its definition first. "
+                    "Skip introductory phrases such as 'Based on the provided document' or "
+                    "'According to the PDF'. Keep answers concise and precise."
                 )
 
                 messages = [{"role": "system", "content": system_prompt}]
@@ -116,7 +130,7 @@ class RAGEngine:
                     temperature=0.2
                 )
 
-                raw_answer = response.choices[0].message.content or ""
+                raw_answer = direct_answer(response.choices[0].message.content or "")
                 citations = self.extract_citations(search_results, raw_answer)
                 return RAGResponse(answer=raw_answer, citations=citations, grounded=True)
             except Exception as e:
@@ -167,20 +181,16 @@ class RAGEngine:
         relevant_sentences.sort(key=lambda x: x[0], reverse=True)
 
         if relevant_sentences:
-            extracted_text = " ".join(s[2] for s in relevant_sentences[:3])
-            page_ref = relevant_sentences[0][1]
-            answer = (
-                f"Based on **[Page {page_ref}]** of the document:\n\n"
-                f"{extracted_text}\n\n"
-                f"Refer to **[Page {page_ref}]** for the complete context and related equations."
+            answer = " ".join(
+                f"{sentence} [Page {page}]" for _, page, sentence in relevant_sentences[:3]
             )
         else:
-            answer = (
-                f"According to **[Page {top_chunk.page_number}]**:\n\n"
-                f"{top_chunk.content[:400]}...\n\n"
-                f"Source: **[Page {top_chunk.page_number}]**."
-            )
+            excerpt = top_chunk.content[:400].strip()
+            if len(top_chunk.content) > 400:
+                excerpt += "..."
+            answer = f"{excerpt} [Page {top_chunk.page_number}]"
 
+        answer = direct_answer(answer)
         citations = self.extract_citations(search_results, answer)
         return RAGResponse(answer=answer, citations=citations, grounded=True)
 

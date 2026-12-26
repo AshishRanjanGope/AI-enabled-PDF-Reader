@@ -11,11 +11,14 @@ import {
   Printer,
   Sun,
   Moon,
+  LogOut,
   FileText,
 } from 'lucide-react';
 import { useReaderStore } from '../../stores/useReaderStore';
 import { useDocumentStore } from '../../stores/useDocumentStore';
 import { useLibrary } from '../../stores/useLibrary';
+import { useContext } from 'react';
+import { SessionContext } from '../../services/session';
 import { api } from '../../services/api';
 
 export const PDFToolbar: React.FC<{ onFullscreen: () => void }> = ({ onFullscreen }) => {
@@ -36,6 +39,7 @@ export const PDFToolbar: React.FC<{ onFullscreen: () => void }> = ({ onFullscree
     toggleDarkMode,
   } = useReaderStore();
 
+  const session = useContext(SessionContext);
   const { currentDocument } = useDocumentStore();
 
   const title = useLibrary(state => currentDocument && (state.names[currentDocument.id] || currentDocument.title));
@@ -201,6 +205,10 @@ export const PDFToolbar: React.FC<{ onFullscreen: () => void }> = ({ onFullscree
           {darkMode ? <Sun className="w-4 h-4 text-gold-400" /> : <Moon className="w-4 h-4" />}
         </button>
 
+        {session.demoEndsAt && <span className="demo-badge" title={'Temporary workspace until ' + session.demoEndsAt + ' or sign-out'}>Demo</span>}
+        <button className="account-logout" title={'Sign out of ' + session.email} aria-label="Sign out" onClick={session.logout}>
+          <LogOut size={16} /><span>Sign out</span>
+        </button>
       </div>
     </header>
   );

@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from app.database.session import get_db
+from app.api.auth import current_account
+from app.models.account import Account
 from app.models.annotation import Annotation, Bookmark
 from app.schemas.annotation import (
     AnnotationCreate, AnnotationUpdate, AnnotationResponse,
@@ -23,11 +25,12 @@ async def get_annotations(document_id: str, db: AsyncSession = Depends(get_db)):
 async def create_annotation(
     document_id: str,
     payload: AnnotationCreate,
+    account: Account = Depends(current_account),
     db: AsyncSession = Depends(get_db)
 ):
     annotation = Annotation(
         document_id=document_id,
-        user_id="default-user",
+        user_id=account.id,
         page_number=payload.page_number,
         annotation_type=payload.annotation_type,
         color=payload.color,
@@ -85,11 +88,12 @@ async def get_bookmarks(document_id: str, db: AsyncSession = Depends(get_db)):
 async def create_bookmark(
     document_id: str,
     payload: BookmarkCreate,
+    account: Account = Depends(current_account),
     db: AsyncSession = Depends(get_db)
 ):
     bookmark = Bookmark(
         document_id=document_id,
-        user_id="default-user",
+        user_id=account.id,
         page_number=payload.page_number,
         title=payload.title
     )

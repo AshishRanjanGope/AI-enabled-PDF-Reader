@@ -1,7 +1,6 @@
 import pytest
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 
 def create_engineering_pdf() -> bytes:
     doc = fitz.open()
@@ -31,8 +30,7 @@ def create_engineering_pdf() -> bytes:
 
 @pytest.mark.asyncio
 async def test_summary_endpoints():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # 1. Upload sample PDF
         pdf_bytes = create_engineering_pdf()
         files = {"file": ("circuits_handbook.pdf", pdf_bytes, "application/pdf")}
@@ -77,8 +75,7 @@ async def test_summary_endpoints():
 
 @pytest.mark.asyncio
 async def test_explain_endpoint():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # Test Simple style
         resp_simple = await client.post("/api/explain", json={
             "selected_text": "V = I * R",

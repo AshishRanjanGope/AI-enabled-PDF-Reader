@@ -1,7 +1,6 @@
 import pytest
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 
 def generate_e2e_exam_textbook() -> bytes:
     doc = fitz.open()
@@ -44,8 +43,7 @@ async def test_full_e2e_study_assistant_lifecycle():
     6. Multi-Level Summarization & Formula Sheet
     7. Annotations, Bookmarks & Persistence
     """
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # WORKFLOW 1: Upload & Reading
         pdf_bytes = generate_e2e_exam_textbook()
         files = {"file": ("dynamics_course.pdf", pdf_bytes, "application/pdf")}

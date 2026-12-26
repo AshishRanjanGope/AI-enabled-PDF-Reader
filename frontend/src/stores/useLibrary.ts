@@ -1,9 +1,12 @@
-﻿import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { create } from 'zustand';
+import { privateFetch } from '../services/session';
 
 export interface Folder { id: string; name: string; parent: string }
 export type View = 'small' | 'names' | 'large' | 'details';
-interface LibraryState {
+export type SortKey = 'name' | 'date' | 'size' | 'pages';
+export interface LibraryState {
+  sort: SortKey;
+  descending: boolean;
   folders: Folder[];
   locations: Record<string, string>;
   names: Record<string, string>;
@@ -11,9 +14,26 @@ interface LibraryState {
   view: View;
 }
 
-export const useLibrary = create<LibraryState>()(persist<LibraryState>(() => ({
-  folders: [], locations: {}, names: {}, current: '', view: 'small',
-}), { name: 'smartpdf-library-v1' }));
+export const useLibrary = create<LibraryState>()(() => ({
+  folders: [], locations: {}, names: {}, current: '', view: 'small', sort: 'name', descending: false,
+}));
+
+let pending = Promise.resolve();
+export function syncLibrary(initial: Partial<LibraryState>) {
+  useLibrary.setState({ ...useLibrary.getInitialState(), ...initial }, true);
+  return useLibrary.subscribe(state => {
+    pending = pending.then(async () => {
+      const response = await privateFetch('/api/auth/library', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state),
+      });
+      if (!response.ok) throw new Error();
+    }).catch(() => { window.dispatchEvent(new Event('library-save-error')); });
+  });
+}
+
+export function finishLibraryWrites() {
+  return pending;
+}
 
 export function folderPath(id: string, folders: Folder[]) {
   const path: Folder[] = [];

@@ -4,7 +4,6 @@ export interface DocumentPage {
   id: string;
   page_number: number;
   extracted_text?: string;
-  original_page_image_path?: string;
   extraction_method: string;
   ocr_confidence?: number;
   classification: string;
@@ -17,7 +16,6 @@ export interface DocumentItem {
   title: string;
   file_name: string;
   file_size: number;
-  storage_path: string;
   page_count: number;
   processing_status: string;
   ocr_status: string;
@@ -129,7 +127,6 @@ export interface PageDetailData {
   document_id: string;
   page_number: number;
   extracted_text?: string;
-  original_page_image_path?: string;
   extraction_method: string;
   ocr_confidence?: number;
   classification: string;

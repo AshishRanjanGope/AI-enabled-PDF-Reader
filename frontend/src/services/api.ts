@@ -1,3 +1,4 @@
+import { privateFetch as fetch, accountId } from './session';
 import { notifyAnnotationsChanged } from '../utils/pdfAnnotations';
 import type { DocumentItem, Annotation, Bookmark, OCRResultData, PageDetailData, DetectedQuestion } from '../types';
 
@@ -25,6 +26,7 @@ export const api = {
 
       xhr.open('POST', `${API_BASE}/documents/upload`);
 
+      xhr.setRequestHeader('X-Reader-Account', accountId());
       if (onProgress && xhr.upload) {
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) {
@@ -35,6 +37,7 @@ export const api = {
       }
 
       xhr.onload = () => {
+        if (xhr.status === 401) window.location.reload();
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             resolve(JSON.parse(xhr.responseText));

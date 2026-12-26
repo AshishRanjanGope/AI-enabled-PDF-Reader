@@ -31,7 +31,6 @@ class PageDetailResponse(BaseModel):
     document_id: str
     page_number: int
     extracted_text: Optional[str] = ""
-    original_page_image_path: Optional[str] = None
     extraction_method: str
     ocr_confidence: Optional[float] = 1.0
     classification: str

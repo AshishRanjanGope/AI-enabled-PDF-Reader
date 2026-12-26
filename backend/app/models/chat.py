@@ -8,7 +8,7 @@ class Conversation(Base):
     __tablename__ = "conversations"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String(36), default="default-user")
+    user_id = Column(String(36), nullable=False)
     document_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(255), default="Document Chat")
     created_at = Column(DateTime, default=datetime.utcnow)

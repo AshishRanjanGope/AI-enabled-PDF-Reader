@@ -1,8 +1,7 @@
 import pytest
 import io
 import pymupdf as fitz
-from httpx import AsyncClient, ASGITransport
-from app.main import app
+from conftest import signed_in_client
 
 def create_sample_pdf(text: str = "Test document content for SmartPdfReader.") -> bytes:
     doc = fitz.open()
@@ -14,8 +13,7 @@ def create_sample_pdf(text: str = "Test document content for SmartPdfReader.") -
 
 @pytest.mark.asyncio
 async def test_document_upload_and_lifecycle():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         pdf_bytes = create_sample_pdf("Hello SmartPdfReader! This is a digital PDF test.")
         
         # Upload
@@ -50,8 +48,7 @@ async def test_document_upload_and_lifecycle():
 
 @pytest.mark.asyncio
 async def test_sample_multi_page_upload():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with signed_in_client() as client:
         # Create a 2-page PDF
         doc = fitz.open()
         p1 = doc.new_page()
